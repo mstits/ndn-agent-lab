@@ -5,18 +5,21 @@ import json
 from pathlib import Path
 import secrets
 import subprocess
-import tempfile
 import sys
+import tempfile
+import time
+
+import ndn_core
 
 from forwarder import ROOT, control, isolated_forwarder
 
 
-async def run_agents(sock, root, mode):
+async def run_agents(sock, root, mode, *, analyst_command=None, analyst_sock=None):
     processes = []
 
-    async def start(command):
+    async def start(command, endpoint=sock):
         proc = await asyncio.create_subprocess_exec(
-            *command, sock, root, mode, cwd=ROOT, stdin=asyncio.subprocess.PIPE,
+            *command, endpoint, root, mode, cwd=ROOT, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
         )
         processes.append(proc)
@@ -29,15 +32,31 @@ async def run_agents(sock, root, mode):
         return json.loads(line)
 
     try:
-        async with asyncio.timeout(65 if mode == "on-device" else 15):
+        control(sock, "strategy-set", "prefix=" + root + "/samples",
+                "strategy=/localhost/nfd/strategy/multicast/v=1")
+        async with asyncio.timeout(75 if mode == "on-device" else 22):
             reviewer = await start([sys.executable, "reviewer.py"])
-            analyst = await start(["node", "analyst.mjs"])
+            analyst = await start(analyst_command or ["node", "analyst.mjs"], analyst_sock or sock)
             reviewer_ready, analyst_ready = await asyncio.gather(read(reviewer), read(analyst))
-            for proc, peer in [(analyst, reviewer_ready), (reviewer, analyst_ready)]:
-                pin = bytes.fromhex(peer["pin"])
-                if len(pin) != 32:
-                    raise ValueError("invalid bootstrap pin")
-                proc.stdin.write(pin.hex().encode() + b"\n")
+            # Each producer receives only its own signed role grant and the
+            # public trust anchor. Peers discover each other over NDN.
+            authority = secrets.token_bytes(32)
+            anchor = ndn_core.public_key(authority)
+            now = int(time.time())
+            prefixes = {}
+            for proc, role, ready in [(analyst, "analyst", analyst_ready),
+                                      (reviewer, "reviewer", reviewer_ready)]:
+                pin = bytes.fromhex(ready["pin"])
+                grant = ndn_core.issue(root, role, pin, authority, now)
+                prefixes[role] = json.loads(ndn_core.authorize(
+                    grant, root, role, "sync", anchor, now))["prefix"]
+                config = {"anchor": anchor.hex(), "grant": grant.hex()}
+                proc.stdin.write(json.dumps(config).encode() + b"\n")
+                await proc.stdin.drain()
+            if not all(r.get("serving") for r in await asyncio.gather(read(reviewer), read(analyst))):
+                raise RuntimeError("provisioning incomplete")
+            for proc in processes:
+                proc.stdin.write(b"start\n")
                 await proc.stdin.drain()
             review, analysis = await asyncio.gather(read(reviewer), read(analyst))
             if (review["verifiedReport"] != analysis["report"] or
@@ -52,6 +71,8 @@ async def run_agents(sock, root, mode):
                 proc.stdin.close()
             if any(await asyncio.gather(*(p.wait() for p in processes))):
                 raise RuntimeError("agent failed after exchange")
+            if review["discovered"] != prefixes["analyst"] or analysis["discovered"] != prefixes["reviewer"]:
+                raise ValueError("discovery resolved unexpected peer")
             return review, analysis, reviewer_ready["pin"], analyst_ready["pin"]
     finally:
         for proc in processes:
@@ -113,37 +134,54 @@ async def restore(directory, trace=None):
             await repo.wait()
 
 
-async def run(mode="rules", trace=None, save=None):
+def prepare_model(mode):
     if mode == "on-device":
         model = ROOT / ".build/bin/local-choice"
         source = ROOT / "LocalChoice.swift"
         if not model.exists() or model.stat().st_mtime < source.stat().st_mtime:
             subprocess.run(["swiftc", "-parse-as-library", source, "-o", model], check=True, timeout=90)
+
+
+def cache_hits(sock):
+    stats = dict(row.strip().split("=") for row in control(sock, "cs-info").splitlines() if "=" in row)
+    return int(stats["nHits"])
+
+
+async def run(mode="rules", trace=None, save=None, *, exchange=None):
+    prepare_model(mode)
     root = "/lab/" + secrets.token_hex(12)
     with tempfile.TemporaryDirectory() as tmp:
         directory = save or Path(tmp, "snapshot")
         if directory.exists():
             raise FileExistsError(f"Use a new snapshot directory. {directory} already exists")
         with isolated_forwarder() as sock:
-            review, analysis, reviewer, analyst = await run_agents(sock, root, mode)
+            if exchange is None:
+                review, analysis, reviewer, analyst = await run_agents(sock, root, mode)
+                record = {"python": review, "javascript": analysis}
+            else:
+                # Wait until the inter-forwarder link and remote guest process
+                # have shut down. The following reads must hit the local cache.
+                record, reviewer, analyst = await exchange(sock, root, mode)
+                review, analysis = record["reviewer"], record["analyst"]
             objects = [
-                {"id": "report", "name": root + "/analyst/report", "key_name": root + "/analyst/KEY/run",
+                {"id": "report", "name": review["discovered"] + "/report", "key_name": review["discovered"] + "/KEY/run",
                  "public_key": analyst, "packet_sha256": analysis["report"]},
-                {"id": "decision", "name": root + "/reviewer/decision", "key_name": root + "/reviewer/KEY/run",
+                {"id": "decision", "name": analysis["discovered"] + "/decision", "key_name": analysis["discovered"] + "/KEY/run",
                  "public_key": reviewer, "packet_sha256": review["decision"]},
             ]
             policy = write_policy(sock, objects)
+            before = cache_hits(sock)
             result = audit(policy, trace)
-            stats = dict(row.strip().split("=") for row in control(sock, "cs-info").splitlines() if "=" in row)
-            if int(stats["nHits"]) < 2:
+            hits = cache_hits(sock) - before
+            if hits < len(objects):
                 raise ValueError("cache recovery was not observed")
             capture(directory, policy, objects)
         # Agents, the capture process and the first NDNd are all gone at this point.
         recovery = await restore(directory, trace)
         if recovery.pop("mcp") != result:
             raise ValueError("restored evidence differs from cache")
-        return {"namespace": root, "mode": mode, "python": review, "javascript": analysis,
-                "mcp": result, "ndndCacheHits": int(stats["nHits"]), "coldRecovery": recovery}
+        return {"namespace": root, "mode": mode, **record,
+                "mcp": result, "ndndCacheHits": hits, "coldRecovery": recovery}
 
 
 if __name__ == "__main__":

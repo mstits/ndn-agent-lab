@@ -1,0 +1,67 @@
+{
+  "namespace": "/lab/e234254dd61f4abb81b5b6b6",
+  "mode": "rules",
+  "host": "Darwin",
+  "guest": "Linux",
+  "models": {},
+  "link": "NDNLPv2 over TLS 1.3",
+  "mac": {
+    "sentBytes": 16902,
+    "receivedBytes": 3414
+  },
+  "linux": {
+    "sentBytes": 3414,
+    "receivedBytes": 16902
+  },
+  "reviewer": {
+    "discovered": "/lab/e234254dd61f4abb81b5b6b6/analyst/00a79db719bf0ac1697e638b62bbcee2d4f673582b23145d3a2642dc08f49e5c",
+    "syncAttempts": 1,
+    "syncReceived": 1,
+    "middleSegmentRequests": 1,
+    "verifiedReport": "9f182de5597dd8ab6e60da9a069f0a3c85ff7ce081ae51884ab6c2c5f41f1b2e",
+    "decision": "a55a539a17dbfdc4a6f22010a643715d13bf6eb0c4d28c84d657c945223d944b",
+    "verifiedReceipt": "bbda032b769196c5a328f213d41f28795d16cf96864ab2c94e2343e543a3a752",
+    "decisionAttempts": 1,
+    "decisionRequests": 1,
+    "advice": "repeatMeasurement",
+    "followUp": "repeatMeasurement",
+    "latencyMs": [
+      37,
+      58,
+      132
+    ]
+  },
+  "analyst": {
+    "discovered": "/lab/e234254dd61f4abb81b5b6b6/reviewer/336f36d125a3ba995590a1693fb7ab1adab0f96008d5f956ed9c39578f9e39c7",
+    "segments": 3,
+    "bytes": 12288,
+    "observationsSha256": "a1c7764f8ffab4f776146521dd78fd8fc50aa4a98245b6b0d3ba1907c2d4dd03",
+    "receipt": "bbda032b769196c5a328f213d41f28795d16cf96864ab2c94e2343e543a3a752",
+    "samples": 3,
+    "epochs": 2,
+    "maxMs": 132,
+    "recommendation": "investigate",
+    "advice": "repeatMeasurement",
+    "report": "9f182de5597dd8ab6e60da9a069f0a3c85ff7ce081ae51884ab6c2c5f41f1b2e",
+    "verifiedDecision": "a55a539a17dbfdc4a6f22010a643715d13bf6eb0c4d28c84d657c945223d944b"
+  },
+  "mcp": {
+    "independentReadProcesses": 2,
+    "protocol": "2026-07-28",
+    "server": "ndn-mcp",
+    "tools": [
+      "ndn_list",
+      "ndn_fetch"
+    ],
+    "unknownIdRejected": true,
+    "verifiedAfterAgentExit": [
+      "/lab/e234254dd61f4abb81b5b6b6/analyst/00a79db719bf0ac1697e638b62bbcee2d4f673582b23145d3a2642dc08f49e5c/report",
+      "/lab/e234254dd61f4abb81b5b6b6/reviewer/336f36d125a3ba995590a1693fb7ab1adab0f96008d5f956ed9c39578f9e39c7/decision"
+    ]
+  },
+  "ndndCacheHits": 3,
+  "coldRecovery": {
+    "newForwarder": true,
+    "repositoryReplies": 2
+  }
+}

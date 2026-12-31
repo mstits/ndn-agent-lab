@@ -45,3 +45,37 @@ class BindingTests(unittest.IsolatedAsyncioTestCase):
         local, peer = [bytes.fromhex(fixture["wire"][k]) for k in ("local", "remote")]
         plan = json.loads(core.reconcile_json(local, peer, fixture["now"]))
         self.assertEqual(plan, {"merged": fixture["wire"]["merged"], "missing": fixture["missing"]})
+
+    def test_segment_and_final_component_match_python_ndn(self):
+        from ndn.encoding import Component
+        base, key = Name.to_bytes("/windows"), Name.to_bytes(KEY)
+        seed = bytes(range(32))
+        pin = core.public_key(seed)
+        packet = core.sign_segment(base, key, b"window", seed, 255, 256)
+        parsed, meta, _, _ = parse_data(packet)
+        self.assertEqual(parsed[-1], Component.from_segment(255))
+        self.assertEqual(meta.final_block_id, Component.from_segment(256))
+        self.assertEqual(core.verify_segment(packet, base, key, pin, 255, 256), b"window")
+        with self.assertRaises(ValueError):
+            core.verify_segment(packet, base, key, pin, 255, 255)
+
+    def test_discovery_scope_and_expiry(self):
+        seed = bytes(range(32))
+        authority = core.public_key(seed)
+        pin = core.public_key(seed[::-1])
+        grant = core.issue("/run", "reviewer", pin, seed, 10)
+        claim = json.loads(core.authorize(grant, "/run", "reviewer", "sync", authority, 11))
+        self.assertEqual(claim["pin"], pin.hex())
+        for role, capability, ts in [("reviewer", "report", 10), ("analyst", "sync", 11),
+                                     ("reviewer", "decision", 130)]:
+            with self.assertRaises(ValueError):
+                core.authorize(grant, "/run", role, capability, authority, ts)
+
+    def test_sync_keeps_progress_after_invalid_input(self):
+        sync = core.Sync(1250)
+        vector = bytes.fromhex("c90fca0d0703080161d206d40102d60105")
+        sync.publish(vector, 10)
+        with self.assertRaises(ValueError):
+            sync.observe(vector[:-1], 10)
+        self.assertEqual(sync.poll(), vector)
+        self.assertIsNone(sync.poll())

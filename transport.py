@@ -13,6 +13,7 @@ import ndn_core
 class Evidence:
     content: bytes
     packet_sha256: str
+    wire: bytes
 
 
 def digest(wire):
@@ -31,7 +32,7 @@ async def fetch(app: NDNApp, uri: str, signer: str, pin: bytes, lifetime_ms=1500
             content = ndn_core.verify_data(wire, name, key_name, pin)
         except ValueError:
             return ValidResult.FAIL
-        verified = Evidence(content, digest(wire))
+        verified = Evidence(content, digest(wire), wire)
         return ValidResult.PASS
 
     for attempt in range(2):

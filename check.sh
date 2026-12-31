@@ -22,3 +22,5 @@ cd "$(dirname "$0")"
 .venv/bin/python -m unittest -v
 node test_binding.mjs
 .venv/bin/python live.py
+.venv/bin/python stress.py --runs 1
+.venv/bin/python live.py --restore evidence/two-machines-snapshot

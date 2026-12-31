@@ -1,0 +1,70 @@
+{
+  "namespace": "/lab/f4478510583b4dbbe96fc6e6",
+  "mode": "on-device",
+  "host": "Darwin",
+  "guest": "Linux",
+  "models": {
+    "mac": "Apple Foundation Models",
+    "linux": "Qwen2.5-0.5B-Instruct Q4_K_M"
+  },
+  "link": "NDNLPv2 over TLS 1.3",
+  "mac": {
+    "sentBytes": 17896,
+    "receivedBytes": 4207
+  },
+  "linux": {
+    "sentBytes": 4207,
+    "receivedBytes": 17896
+  },
+  "reviewer": {
+    "discovered": "/lab/f4478510583b4dbbe96fc6e6/analyst/a814ef70b5a38e166358e1d9bbc2246601b51ffdcee771e047357413412bc17c",
+    "syncAttempts": 4,
+    "syncReceived": 2,
+    "middleSegmentRequests": 2,
+    "verifiedReport": "935622d48425a588c00e054838a0b158b75c4f66ad0fc3c76f0e9527e25c68bd",
+    "decision": "91e0dc7a6b2cd274284973d644100c73402601a5457d9ad18c893b689f76a898",
+    "verifiedReceipt": "714adb62954c5c27a94121a5b781e5195a4cd8edf4592016e1916735388fa152",
+    "decisionAttempts": 2,
+    "decisionRequests": 3,
+    "advice": "repeatMeasurement",
+    "followUp": "repeatMeasurement",
+    "latencyMs": [
+      37,
+      58,
+      144
+    ]
+  },
+  "analyst": {
+    "discovered": "/lab/f4478510583b4dbbe96fc6e6/reviewer/26c98099a5d9b94e6519123f9080adce2843343e457e20497e7a31ac7b78ff67",
+    "segments": 3,
+    "bytes": 12288,
+    "observationsSha256": "660201752d7ee7065780640db80160c388132b77fd4811e0523ce42283c266e1",
+    "receipt": "714adb62954c5c27a94121a5b781e5195a4cd8edf4592016e1916735388fa152",
+    "samples": 3,
+    "epochs": 2,
+    "maxMs": 144,
+    "recommendation": "investigate",
+    "advice": "monitor",
+    "report": "935622d48425a588c00e054838a0b158b75c4f66ad0fc3c76f0e9527e25c68bd",
+    "verifiedDecision": "91e0dc7a6b2cd274284973d644100c73402601a5457d9ad18c893b689f76a898"
+  },
+  "mcp": {
+    "independentReadProcesses": 2,
+    "protocol": "2026-07-28",
+    "server": "ndn-mcp",
+    "tools": [
+      "ndn_list",
+      "ndn_fetch"
+    ],
+    "unknownIdRejected": true,
+    "verifiedAfterAgentExit": [
+      "/lab/f4478510583b4dbbe96fc6e6/analyst/a814ef70b5a38e166358e1d9bbc2246601b51ffdcee771e047357413412bc17c/report",
+      "/lab/f4478510583b4dbbe96fc6e6/reviewer/26c98099a5d9b94e6519123f9080adce2843343e457e20497e7a31ac7b78ff67/decision"
+    ]
+  },
+  "ndndCacheHits": 3,
+  "coldRecovery": {
+    "newForwarder": true,
+    "repositoryReplies": 2
+  }
+}

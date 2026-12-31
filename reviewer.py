@@ -1,4 +1,4 @@
-"""Python reviewer. Only bootstrap coordinates and public pins arrive over stdio."""
+"""Python reviewer. Discover the analyst using the run authority's public key."""
 import asyncio
 import json
 import os
@@ -11,6 +11,7 @@ from ndn.encoding import Name
 import ndn_core
 
 from transport import digest, fetch, run_connected
+from sync_peer import Publisher
 
 
 CHOICES = ("monitor", "repeatMeasurement", "inspectSlowPath")
@@ -42,8 +43,14 @@ async def choose(samples, proposal):
 
 
 async def review(app, root, model):
-    me, peer = root + "/reviewer", root + "/analyst"
     seed = secrets.token_bytes(32)
+    pin = ndn_core.public_key(seed)
+    prefix = root + "/reviewer"
+    me = prefix + "/" + digest(pin)
+    group = root + "/samples"
+    base = Name.to_bytes(me + "/observations")
+    segment_one = ndn_core.segment_name(base, 1)
+    segment_requests = 0
     key = Name.to_bytes(me + "/KEY/run")
     packets = {}
     decision = Name.to_bytes(me + "/decision")
@@ -51,6 +58,7 @@ async def review(app, root, model):
     pending = None
     drop_first = os.getenv("NDN_LAB_DROP_FIRST_DECISION") == "1"
     attempts = 0
+    requests = 0
 
     def publish(name, content):
         name = Name.to_bytes(name)
@@ -68,8 +76,14 @@ async def review(app, root, model):
             decision_sent.set()
 
     def serve(name, _params, reply, _context):
-        nonlocal pending
+        nonlocal pending, segment_requests, requests
         name = Name.to_bytes(name)
+        if name == segment_one:
+            segment_requests += 1
+            if segment_requests == 1 and os.getenv("NDN_LAB_DROP_FIRST_SEGMENT") == "1":
+                return
+        if name == decision:
+            requests += 1
         if name == decision and name not in packets:
             # Keep one outstanding Interest while checking the report.
             pending = reply
@@ -81,24 +95,43 @@ async def review(app, root, model):
     # Two history epochs in a finite snapshot. A fresh measurement varies the decision.
     boot = int(time.time())
     samples = [37, 58, (45 + secrets.randbelow(111)) if model else 132]
+    # The samples summarize three 4 KiB windows of synthetic measurements.
+    # Check the exact object digest as well as each segment signature.
+    windows = [bytes((j % peak for j in range(4095))) + bytes([peak]) for peak in samples]
+    object_hash = digest(b"".join(windows))
+    for index, block in enumerate(windows):
+        packets[ndn_core.segment_name(base, index)] = ndn_core.sign_segment(
+            base, key, block, seed, index, len(windows) - 1)
+    publish(me + "/manifest", json.dumps({"segments": len(windows), "bytes": 12288,
+                                         "sha256": object_hash}).encode())
     hashes = []
     state = {}
     for (epoch, seq), latency in zip([(boot - 1, 1), (boot - 1, 2), (boot, 1)], samples, strict=True):
-        name = publication_name(me, "/samples", epoch, seq)
+        name = publication_name(me, group, epoch, seq)
         hashes.append(publish(name, json.dumps({"latencyMs": latency}).encode()))
         state[Name.to_bytes(me), epoch] = seq
-    publish(me + "/state", bytes(encode_state_vector(state)))
-
-    app.attach_handler(me, serve)
-    if not await app.register(me):
+    publisher = Publisher(app, group, bytes(encode_state_vector(state)), key, seed)
+    app.attach_handler(prefix, serve)
+    if not await app.register(prefix):
         raise RuntimeError("failed to register reviewer route")
-    print(json.dumps({"pin": ndn_core.public_key(seed).hex()}), flush=True)
-    peer_pin = bytes.fromhex(await asyncio.to_thread(sys.stdin.readline))
+    await publisher.register()
+    print(json.dumps({"pin": pin.hex()}), flush=True)
+    config = json.loads(await asyncio.to_thread(sys.stdin.readline))
+    anchor = bytes.fromhex(config["anchor"])
+    packets[Name.to_bytes(prefix + "/discover")] = bytes.fromhex(config["grant"])
+    print(json.dumps({"serving": True}), flush=True)
+    if (await asyncio.to_thread(sys.stdin.readline)).strip() != "start":
+        raise RuntimeError("missing start signal")
+    record = await fetch(app, root + "/analyst/discover", root + "/KEY/authority", anchor)
+    claim = json.loads(ndn_core.authorize(record.wire, root, "analyst", "report", anchor, int(time.time())))
+    peer, peer_pin = claim["prefix"], bytes.fromhex(claim["pin"])
+    ndn_core.authorize(record.wire, root, "analyst", "sync", anchor, int(time.time()))
+    publisher.start(Name.to_bytes(peer + "/KEY/run"), peer_pin)
 
     # The analyst will answer this outstanding Interest once it has verified the inputs.
-    report = await fetch(app, peer + "/report", peer + "/KEY/run", peer_pin, 30000 if model else 1500)
+    report = await fetch(app, peer + "/report", peer + "/KEY/run", peer_pin, 35000 if model else 6500)
     expected = {
-        "inputs": hashes,
+        "inputs": hashes, "observationsSha256": object_hash,
         "maxMs": max(samples),
         "recommendation": "investigate" if max(samples) > 100 else "normal",
     }
@@ -106,6 +139,9 @@ async def review(app, root, model):
     proposal = body.pop("followUp")
     if proposal not in CHOICES or body != expected:
         raise ValueError("report does not match signed measurements")
+    if os.getenv("NDN_LAB_SLOW_REVIEW") == "1":
+        # Regression test for a decision that spans multiple retransmissions.
+        await asyncio.sleep(1.8)
     advice = await choose(samples, proposal) if model else proposal
     choice = assess(samples, advice)
     verdict = {"accepted": True, "reportSha256": report.packet_sha256,
@@ -114,11 +150,16 @@ async def review(app, root, model):
     if pending:
         answer_decision(pending)
     await asyncio.wait_for(decision_sent.wait(), timeout=5)
+    ndn_core.authorize(record.wire, root, "analyst", "receipt", anchor, int(time.time()))
     receipt = await fetch(app, peer + "/receipt", peer + "/KEY/run", peer_pin)
     if json.loads(receipt.content) != {"decisionSha256": decision_hash}:
         raise ValueError("wrong delivery receipt")
-    print(json.dumps({"verifiedReport": report.packet_sha256, "decision": decision_hash,
+    publisher.close()
+    print(json.dumps({"discovered": peer, "syncAttempts": publisher.attempts,
+                      "syncReceived": publisher.heard, "middleSegmentRequests": segment_requests,
+                      "verifiedReport": report.packet_sha256, "decision": decision_hash,
                       "verifiedReceipt": receipt.packet_sha256, "decisionAttempts": attempts,
+                      "decisionRequests": requests,
                       "advice": advice, "followUp": choice, "latencyMs": samples}), flush=True)
     if (await asyncio.to_thread(sys.stdin.readline)).strip() != "stop":
         raise RuntimeError("lost launcher before shutdown")

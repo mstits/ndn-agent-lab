@@ -1,0 +1,14 @@
+#!/bin/sh
+# The caller has checked all samples. No network service or shell interpolation.
+set -eu
+[ "$#" -eq 2 ] && [ "$1" = analyst ] || exit 2
+case "$2" in *[!0-9,]*|'') exit 2 ;; esac
+exec .build/llama/llama-completion -m .build/model.gguf -n 12 --temp 0 -c 512 -t 3 \
+  --no-display-prompt --no-conversation \
+  --grammar 'root ::= "monitor" | "repeatMeasurement" | "inspectSlowPath"' \
+  -p "<|im_start|>system
+You are a network analyst. Choose a follow-up for three latency readings. The goal is at most 100 ms. Monitor a stable baseline, repeat a measurement for an isolated spike, or inspect a slow path for a severe or persistent breach. Answer with just monitor, repeatMeasurement or inspectSlowPath.<|im_end|>
+<|im_start|>user
+Ordered readings in milliseconds are $2.<|im_end|>
+<|im_start|>assistant
+"
