@@ -1,0 +1,43 @@
+{
+  "namespace": "/lab/9272906cd0941b66e359b68b",
+  "mode": "on-device",
+  "python": {
+    "verifiedReport": "55ccb39d4235b1d19c81658f9509a01a2bc0dba047a5b046929d081eae15dc2b",
+    "decision": "d706ee8c722db82e534638b4957b89fb49b81f1427900fe9cc9f28d7d292b577",
+    "advice": "repeatMeasurement",
+    "followUp": "repeatMeasurement",
+    "latencyMs": [
+      37,
+      58,
+      144
+    ]
+  },
+  "javascript": {
+    "samples": 3,
+    "epochs": 2,
+    "maxMs": 144,
+    "recommendation": "investigate",
+    "advice": "repeatMeasurement",
+    "report": "55ccb39d4235b1d19c81658f9509a01a2bc0dba047a5b046929d081eae15dc2b",
+    "verifiedDecision": "d706ee8c722db82e534638b4957b89fb49b81f1427900fe9cc9f28d7d292b577"
+  },
+  "mcp": {
+    "independentReadProcesses": 2,
+    "protocol": "2026-07-28",
+    "server": "ndn-mcp",
+    "tools": [
+      "ndn_list",
+      "ndn_fetch"
+    ],
+    "unknownIdRejected": true,
+    "verifiedAfterAgentExit": [
+      "/lab/9272906cd0941b66e359b68b/analyst/report",
+      "/lab/9272906cd0941b66e359b68b/reviewer/decision"
+    ]
+  },
+  "ndndCacheHits": 2,
+  "coldRecovery": {
+    "newForwarder": true,
+    "repositoryReplies": 2
+  }
+}

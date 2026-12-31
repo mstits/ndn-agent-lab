@@ -1,0 +1,19 @@
+{
+  "socket": "/unused/ndnd.sock",
+  "objects": [
+    {
+      "id": "report",
+      "name": "/lab/9272906cd0941b66e359b68b/analyst/report",
+      "key_name": "/lab/9272906cd0941b66e359b68b/analyst/KEY/run",
+      "public_key": "b7a02a9fe68855ab029411538123329b279647f19f851d48b83181ed27027f7c",
+      "packet_sha256": "55ccb39d4235b1d19c81658f9509a01a2bc0dba047a5b046929d081eae15dc2b"
+    },
+    {
+      "id": "decision",
+      "name": "/lab/9272906cd0941b66e359b68b/reviewer/decision",
+      "key_name": "/lab/9272906cd0941b66e359b68b/reviewer/KEY/run",
+      "public_key": "fe9df1d7cef12829d59ad3ef92b65fac4437283774ee8fba0d1b9ee69ca3c646",
+      "packet_sha256": "d706ee8c722db82e534638b4957b89fb49b81f1427900fe9cc9f28d7d292b577"
+    }
+  ]
+}
