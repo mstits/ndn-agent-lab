@@ -59,6 +59,7 @@ class Agent:
         self.records = asyncio.Queue()
         self.generations = 0
         self.last_pin = None
+        self.last_certificate = None
         self.reader = asyncio.create_task(self.read())
 
     async def read(self):
@@ -73,6 +74,7 @@ class Agent:
                     self.last_pin = pin
                     cert = ndn_core.issue_certificate(self.root, self.role, self.generations,
                                                       pin, self.issuer, int(time.time()))
+                    self.last_certificate = cert
                     await send(self.proc, f"cert {self.generations} {cert.hex()}")
                 else:
                     self.records.put_nowait(row)

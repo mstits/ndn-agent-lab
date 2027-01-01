@@ -22,6 +22,37 @@ The build uses Git, Rust, Go 1.25 or newer, Python 3.14 via uv, Node and npm. Th
 
 The default run uses rules. The optional `--on-device` mode compiles [LocalChoice.swift](LocalChoice.swift) and requires an eligible Mac with Apple Foundation Models enabled. On one Mac each agent gets a separate local model session. The tested Mac ran macOS 27.3 and Swift 6.4. Model failure ends the run.
 
+## Review a reading after the publisher goes offline
+
+After the Mac setup, use a local Docker engine on Apple Silicon. The [recorded run](evidence/lifecycle.json) includes the signed packet fingerprint, offline model recommendation, crash counts, group changes and actual MCP messages. No external service or public NDN connection is required during the run.
+
+```sh
+./setup-container.sh
+.venv/bin/python lifecycle.py --on-device > field.json
+```
+
+Omit `--on-device` for a deterministic recommendation. The two forwarders run on the same Mac, one inside a Linux container. [The launcher](lifecycle.py) and [MCP client](watch.py) exercise the following steps.
+
+1. Kill the Mac reviewer with SIGKILL while Linux keeps publishing. Recover the journal and compare per-publisher counts and rolling digests after catch-up.
+2. Enroll a candidate and confirm it remains inactive until signed admission. Reject a changed signature and a replay. Check that all three peers acquire the same history.
+3. Subscribe to Linux data through the Rust server, check the restricted acknowledgment, read a new signed value, cancel and subscribe to the observer. The client uses MCP 2026-07-28 over stdio.
+4. Stop the observer. Re-read the same packet over NDN, compare its fingerprint and check forwarder cache hits. Pass only three bounded synthetic latency values and a proposed follow-up to the optional local model. The host records the packet fingerprint alongside the recommendation. No action is executed.
+5. Revoke the generation that signed the reading. The live server ends the subscription and denies reads even while a separate raw client can retrieve the same cached bytes. Remove the publisher, kill and restore the reviewer again, check that denial persists and verify the remaining publishers converge.
+
+The recorded model reviewed 53, 53 and 144 ms and agreed with a proposal to repeat the measurement. This checks data availability, attribution and policy handling. It does not measure model quality. To validate the saved messages, install the optional schema tools below and run `.venv/bin/python check_schema.py evidence/lifecycle.json`.
+
+### Verify a reading offline
+
+A second reviewer can use [the independent verifier](verify_field.py) with only Python and the dependencies in `requirements.txt`. After setup, run the following command from the lab directory.
+
+```sh
+.venv/bin/python verify_field.py evidence/lifecycle.json
+```
+
+The recording contains the original Data packet, public signing certificate and three signed control packets. The verifier checks the names, signatures, certificate validity at the recorded read time, authority events and the match between signed measurements and reported model inputs. For a real handoff provide an independently trusted issuer key with `--anchor HEX` and protect the expected namespace, key span, read time and trace separately. The default trusts the lab pin in the file. The model recommendation and timing are test observations, outside the publisher's signature. The record proves no current authority after revocation.
+
+The supervisor keeps each Mac peer's recovery secret in memory and uses a temporary state directory across child process restarts. It sends ordered authority-signed changes over local management pipes. This run covers process loss within a single bootstrap epoch. Full supervisor recovery, protected long-term secret storage, rollback-resistant backups and distributing revocations to disconnected nodes remain deployment work. The publisher's last sample and certificate must still be available from an NDN cache or replica.
+
 ## Continuous publishers and partitions
 
 After `./setup.sh`, use a local Docker engine on Apple Silicon. The tested engine is OrbStack. These commands build the ARM64 Linux runtime and launch a private container on the same Mac.
@@ -55,7 +86,7 @@ The [signed archive](evidence/continuous.ndn) holds consecutive original Data pa
 .venv/bin/python verify_mesh.py evidence/continuous.json evidence/continuous.ndn
 ```
 
-This is a live lab with fixed membership and one bootstrap epoch per run. The per-run spool is temporary. A container has 128 MiB of scratch space. Continuous mode lasts until stopped or local resources run out. Keys are valid for one hour. The pre-issued reserve covers planned outages, and extended isolation can exhaust it. Process restart, certificate revocation and public testbed deployment need separate work.
+The partition benchmark keeps membership fixed for one bootstrap epoch. The per-run spool is temporary. A container has 128 MiB of scratch space. Continuous mode lasts until stopped or local resources run out. Keys are valid for one hour. The pre-issued reserve covers planned outages, and extended isolation can exhaust it. The separate lifecycle test above covers peer restart, revocation and membership changes on this private network.
 
 ## Two model-assisted agents on Docker
 
@@ -122,4 +153,5 @@ For an independent check against the [published MCP schema](https://modelcontext
 curl -fsSL https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/main/schema/2026-07-28/schema.json -o .build/schema.json
 uv pip install --python .venv/bin/python jsonschema==4.26.0
 .venv/bin/python check_schema.py
+.venv/bin/python check_schema.py evidence/lifecycle.json
 ```

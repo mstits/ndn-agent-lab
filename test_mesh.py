@@ -58,3 +58,27 @@ class ArchiveTests(unittest.TestCase):
         self.report["keySpan"] += 1
         with self.assertRaises(ValueError):
             replay(self.report, self.wire)
+
+
+class FieldTests(unittest.TestCase):
+    def setUp(self):
+        self.record = json.loads((EVIDENCE / "lifecycle.json").read_text())
+        self.anchor = self.record["proof"]["authority"]
+
+    def test_model_input_matches_signed_packet(self):
+        from verify_field import verify
+        result = verify(self.record, self.anchor)
+        self.assertEqual(result["verifiedInputMs"], self.record["mcp"]["review"]["latencyMs"])
+
+    def test_changed_input_key_and_control_rejected(self):
+        from verify_field import verify
+        from ndn_core import public_key
+        with self.assertRaises(ValueError):
+            verify(self.record, public_key(bytes(range(32))).hex())
+        self.record["mcp"]["review"]["latencyMs"][0] += 1
+        with self.assertRaisesRegex(ValueError, "review inputs"):
+            verify(self.record, self.anchor)
+        self.record["mcp"]["review"]["latencyMs"][0] -= 1
+        self.record["proof"]["controls"].reverse()
+        with self.assertRaises(ValueError):
+            verify(self.record, self.anchor)

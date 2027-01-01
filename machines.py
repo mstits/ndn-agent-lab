@@ -56,6 +56,7 @@ def route(sock, before, prefix, *extra):
     group = prefix.rsplit("/", 1)[0] + "/samples"
     control(sock, "strategy-set", "prefix=" + group, "strategy=/localhost/nfd/strategy/multicast/v=1")
     control(sock, "route-add", "prefix=" + group + "/v=3", face)
+    return face
 
 
 class Traffic(dict):
