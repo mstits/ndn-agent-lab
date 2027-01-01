@@ -15,6 +15,7 @@ from forwarder import isolated_forwarder
 from mesh import child, link, receive, send
 from scale_trial import fixture
 from semantic_trial import MODEL
+from verify_auth import TrialVerifier
 
 QUESTION = "Where can I get new car tires?"
 REMOTE = "Vehicle service"
@@ -31,6 +32,8 @@ def provision(home, container, root, sock, remote, hardware):
 
     me = host("init-hardware" if hardware else "init", "reviewer", root)
     peer = guest("init", "analyst", root)
+    mine = host("auth-init")
+    theirs = guest("auth-init")
     host("semantic", MODEL)
     guest("semantic", ".build/potion")
     me.update(
@@ -45,6 +48,8 @@ def provision(home, container, root, sock, remote, hardware):
             "reviewer": {"public_key": me["public_key"], "recipient": host("recipient"), "serve_index": True}
         },
     )
+    me["peers"]["analyst"]["ml_dsa_root"] = theirs["root_pin"]
+    peer["peers"]["reviewer"]["ml_dsa_root"] = mine["root_pin"]
     (home / "agent.json").write_text(json.dumps(me))
 
     def access(allowed):
@@ -94,7 +99,11 @@ def provision(home, container, root, sock, remote, hardware):
     assert local["added"] == shared["added"] == COUNT
     source = guest("contributions", REMOTE)["evidence"][0]
     assert source["topic"] == REMOTE
-    return access, source
+    pins = {
+        "reviewer": (me["public_key"], mine["root_pin"]),
+        "analyst": (peer["public_key"], theirs["root_pin"]),
+    }
+    return access, source, TrialVerifier(root, pins), mine["root_protection"]
 
 
 def validate_schema(messages, tools):
@@ -120,7 +129,9 @@ def validate_schema(messages, tools):
 
 
 async def run(home, container, sock, root, guest, remote, hardware, check_schema):
-    access, source = await asyncio.to_thread(provision, home, container, root, sock, remote, hardware)
+    access, source, verifier, root_protection = await asyncio.to_thread(
+        provision, home, container, root, sock, remote, hardware
+    )
     agent = ndn_core.Agent(home)
     assert not agent.prepare(QUESTION)["evidence"]
 
@@ -132,6 +143,7 @@ async def run(home, container, sock, root, guest, remote, hardware, check_schema
         await send(guest, '{"op":"route"}')
         assert (await receive(guest))["ready"]
         async with link(sock, root, guest, endpoint(container)) as session:
+            session["host"].observer = verifier.observe
             messages = []
             async with client(home, messages) as mcp:
                 tools = (await mcp.request("tools/list"))["result"]["tools"]
@@ -147,6 +159,12 @@ async def run(home, container, sock, root, guest, remote, hardware, check_schema
                 assert (await search(QUESTION))["context"]["evidence"][0] == hit
                 node = await asyncio.to_thread(local_node, home, "federated", QUESTION)
                 assert node["context"]["evidence"][0] == hit
+                # A new signing generation on each endpoint must work without a service restart.
+                before = json.loads(execute([CLI, "auth-status", home]))
+                after = json.loads(execute([CLI, "auth-rotate", home]))
+                remote_key = json.loads(execute(command(container, CLI, "auth-rotate", WORKER)))
+                assert after["generation"] == before["generation"] + 1 and remote_key["generation"] == 2
+                assert after["key_id"] != before["key_id"] and after["root_pin"] == before["root_pin"]
                 combined = await search("Radio checklist")
                 assert {h["author"] for h in combined["context"]["evidence"]} == {"reviewer", "analyst"}
                 partial = await search("Operations manuals")
@@ -173,11 +191,15 @@ async def run(home, container, sock, root, guest, remote, hardware, check_schema
         assert not ndn_core.Agent(home).prepare(QUESTION)["evidence"]
         assert agent.index_stats()["records"] == COUNT
         return {
+            "wireCheck": verifier.verify(),
+            "readerSigningRoot": root_protection,
             "readerKey": json.loads(execute([CLI, "vault-status", home])),
             "sites": ["macOS", "ARM64 Linux container on the same Mac"],
             "transport": "two NDNd forwarders over a mutually authenticated TLS relay",
             "envelope": "ML-KEM-1024 / AES-256-GCM",
-            "signature": "Ed25519",
+            "packetSignature": "Ed25519",
+            "liveAuthentication": "ML-DSA-87",
+            "rotatedGenerations": [after["generation"], remote_key["generation"]],
             "records": {"local": COUNT, "remoteContributions": COUNT},
             "bindings": ["Python", "Node.js", "stateless MCP"],
             "query": QUESTION,

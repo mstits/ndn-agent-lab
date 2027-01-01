@@ -1,0 +1,35 @@
+{
+  "dataset": "BEIR FiQA",
+  "source": "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/fiqa.zip",
+  "sha256": "32c7df99ed21252fdfb2cf3f5673502a8d245ee0c44c4a133570d92ce2b3ad02",
+  "split": "test",
+  "sourceRows": 57638,
+  "nonemptyIndexed": 57600,
+  "emptySkipped": 38,
+  "truncatedTo3000Bytes": 1062,
+  "titles": "Synthetic FiQA and document ID. Whitespace normalized for both systems.",
+  "rust": "Encrypted SQLite, pinned potion-base-8M, verified signed packets, prepare limits of 3 notes and 4096 text bytes",
+  "reference": "In-memory SQLite FTS5 BM25 OR over distinct query terms. Top 3 without a byte budget or verification.",
+  "signedArchive": {
+    "queries": 648,
+    "hit1": 108,
+    "hit3": 181,
+    "noEvidence": 1,
+    "mrr3": 0.21682,
+    "ndcg3": 0.1589,
+    "recall3": 0.14763,
+    "medianMs": 5.61,
+    "p95Ms": 9.04
+  },
+  "bm25": {
+    "queries": 648,
+    "hit1": 142,
+    "hit3": 211,
+    "noEvidence": 0,
+    "mrr3": 0.2662,
+    "ndcg3": 0.20169,
+    "recall3": 0.18951,
+    "medianMs": 49.62,
+    "p95Ms": 90.54
+  }
+}

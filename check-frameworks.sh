@@ -2,7 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 export LANGCHAIN_TRACING=false LANGCHAIN_TRACING_V2=false LANGSMITH_TRACING=false
+export PYDANTIC_AI_NO_BANNER=1 PYDANTIC_AI_NO_VERSION_CHECK=1
 .venv/bin/python framework_trial.py
+.venv/bin/python runtime_trial.py
 .venv/bin/python semantic_trial.py > .build/semantic.json
 .venv/bin/python retrieval_trial.py --binary .build/bin/ndn-agent --archive --sdk > .build/retrieval-check.json
 .venv/bin/python - <<'PY'

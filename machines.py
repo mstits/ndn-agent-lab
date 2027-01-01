@@ -36,6 +36,8 @@ def identity(directory, role):
 
 async def pump(reader, writer, counts, direction):
     while chunk := await reader.read(16384):
+        if getattr(counts, "observer", None) is not None:
+            counts.observer(direction, chunk)
         counts[direction] += len(chunk)
         writer.write(chunk)
         await writer.drain()

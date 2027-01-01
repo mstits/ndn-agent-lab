@@ -29,6 +29,12 @@ The installer reuses existing sibling checkouts. Check their revisions when comp
 
 Rebuild native bindings after changing Rust with `./setup.sh`. Run `./setup-container.sh` again after changing Linux code. The container suite needs Docker on Apple Silicon. Hardware checks require a compatible Mac and developer tools. Use `python3 check_install.py` for the software path. For an offline upgrade test, pass the previous CLI binary to `python3 check_upgrade.py`.
 
+## Review and extend the experiments
+
+- Run [the public review fixture](https://github.com/mstits/ndn-agent-security-review) for the protocol in isolation. Use `python3 check_rotation.py` after the lab install to exercise live expiry and concurrent reopening. Run `.venv/bin/python federated_trial.py --check-schema` after building the Linux container for an independent wire check.
+- Reproduce the [FiQA results](README.md#retrieval-beyond-authored-examples) before proposing retrieval changes. Keep the development split separate. Report the query count and the same reference and byte limits alongside any new result.
+- Run `.venv/bin/python runtime_trial.py` after changing model hooks. Test an unapproved model and a second request without evidence. The runtime tests use mock models.
+
 ## Good first investigations
 
 1. **Separate nearby meanings.** Read the [misses](evidence/retrieval.json). Add independently written questions about a new domain and include unrelated questions that share vocabulary. Measure top one, top three, wrong first results and correct abstentions. Keep the original baseline and record every miss. Avoid special cases keyed to a fixture phrase.

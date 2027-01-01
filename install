@@ -13,8 +13,8 @@ from model_assets import install as assets
 
 LAB = Path(__file__).resolve().parent
 PINS = {
-    "ndn-svs-rs": "f3d49b3c6126eef4537da184cb1795b89b634617",
-    "ndn-mcp-rs": "b324ae6e27bc7eaf904678ba3fc76785e733f492",
+    "ndn-svs-rs": "3724d3a4a7fda1747ff7b6cb2b1ede653c292d09",
+    "ndn-mcp-rs": "515cdaabbfb8eefcdf71484147a179dfc76de599",
     "ndn-repo-rs": "4e2924e97b9e5dbd01ab26469e646f5f16cc50ce",
 }
 
@@ -98,6 +98,7 @@ def main():
         capture=True,
     )
     run(cli, "protect", profile)
+    run(cli, "auth-init", profile, capture=True)
     run(cli, "semantic", profile, model, capture=True)
     run(cli, "init-index", profile, capture=True)
     if args.device:
@@ -105,6 +106,8 @@ def main():
     status = json.loads(run(launcher, "doctor", "--profile", profile, capture=True))
     if args.hardware_vault and status["vaultProtection"] != "SecureEnclave.MLKEM1024":
         raise SystemExit("Hardware vault required")
+    if not status["mlDsa87"] or status["mlDsa87"]["generation"] < 1:
+        raise SystemExit("Signing identity unavailable")
     if not status["encrypted"] or "ndn_prepare" not in status["tools"] or status["index"] is None:
         raise SystemExit("Installed profile failed its health check")
     print(json.dumps({**status, "launcher": str(launcher), "mcpConfig": str(profile / "mcp.json")}, indent=2))

@@ -89,6 +89,24 @@ python3 retrieval_trial.py --archive
 python3 retrieval_trial.py --archive --followup
 ```
 
+### Retrieval beyond authored examples
+
+The [BEIR FiQA benchmark](https://github.com/beir-cellar/beir) exercises 57,600 nonempty documents and 1,148 labeled queries. A hit means at least one relevant document appeared within the first one or three results. The current hybrid ranker trails the lexical reference on both splits.
+
+| Split | Signed archive at 1 | BM25 at 1 | Signed archive at 3 | BM25 at 3 |
+| --- | ---: | ---: | ---: | ---: |
+| [Development](evidence/fiqa-dev.json) | 92/500 | 111/500 | 135/500 | 165/500 |
+| [Test](evidence/fiqa.json) | 108/648 | 142/648 | 181/648 | 211/648 |
+
+Both paths use whitespace-normalized bodies. We skipped 38 empty rows and shortened 1,062 bodies to 3,000 bytes. Rust verifies signed records, uses synthetic titles and enforces a total context budget of 4,096 bytes. The reference is an in-memory SQLite FTS5 OR query over the body with no context budget. These differences limit comparisons of timing and ranking. The JSON reports include MRR, nDCG, recall and latency. For the next comparison, apply the same byte budget and separate candidate retrieval from reranking. Tune on development queries only.
+
+Run the [benchmark](benchmark_fiqa.py) after installing the SDK. The first command downloads the pinned dataset into the ignored build cache. Only aggregate measurements are tracked.
+
+```sh
+.venv/bin/python benchmark_fiqa.py --download --split dev
+.venv/bin/python benchmark_fiqa.py --split test
+```
+
 ## Search across devices
 
 ```text
@@ -115,6 +133,24 @@ After `./install --with-sdk` on Apple Silicon with Docker running, reproduce the
 For your own nodes, follow the [peer configuration guide](https://github.com/mstits/ndn-svs-rs#federated-search). Use `./agent contribute < approved.jsonl` on the owner and `./agent contributions 'Vehicle service'` to inspect what readers can see. The Rust publisher is `ndn-agent serve DIRECTORY`. The lab command `./agent serve` starts the MCP stdio server. These are separate processes.
 
 Run `./agent doctor` to review `searchPeers` and `contributionReaders`. Once all intended recipients are approved, try `./agent federated 'Where can I get new car tires?'`. Each selected peer can read the query. The caller checks the original Data signature and recomputes rankings. Check `unavailable` and `truncated` before treating an empty answer as complete. Offline devices require a later query. This design supports independent updates without synchronizing whole databases.
+
+### Live signing and key rotation
+
+The [standalone MIT review package](https://github.com/mstits/ndn-agent-security-review) provides a local Rust fixture and [wire format](https://github.com/mstits/ndn-agent-security-review/blob/main/REVIEW.md). Independent human review remains open.
+
+`./install` enrolls the local ML-DSA-87 root. On a new profile, `--hardware-vault` also selects a Secure Enclave signing root. Rewrapping an existing software profile preserves the original signing root. Check `./agent doctor` for the actual protection and enabled peers. A new installation has no authorized peers.
+
+Use `./agent auth-init` for a manually initialized profile. Each operator verifies the other's `root_pin` over a trusted channel and stores it as `peers[alias].ml_dsa_root`, alongside the packet and recipient pins. Follow the [bilateral enrollment guide](https://github.com/mstits/ndn-svs-rs#pin-live-peer-authentication). Without an explicit peer pin, that peer uses the older protocol. Keep the full profile private.
+
+The default online key renews on first use after 24 hours, including a status check. Use `./agent auth-status` to inspect it and `./agent auth-rotate` to force an early change. Peer state rejects a prior signing generation once the new certificate has been accepted. A disconnected peer can accept an older unexpired leaf until it learns the change. The root, Ed25519 key, ML-KEM recipient and storage keys have separate lifetimes.
+
+```sh
+python3 check_rotation.py
+python3 check_rotation.py --hardware
+.venv/bin/python federated_trial.py --hardware --check-schema
+```
+
+The [rotation test](check_rotation.py) uses a disposable profile and a ten-second interval. Three independent processes must agree on the renewal. The [wire verifier](verify_auth.py) checks the synthetic relay transcript in memory, including the certificate signatures, requests and detached replies before and after rotation. Pinned clients with incomplete proof delivery must treat the result as unavailable. Never infer that an operation with side effects did not run from an absent reply.
 
 ## Vault protection
 
@@ -202,6 +238,20 @@ agent.context("Shift log").then(result => console.log(result.memories))
 ### Native framework integrations
 
 You can attach memory at the runtime boundary so the agent gets context without having to select a retrieval tool. Only attach an approved model and tracing destination. Both adapters below run local preparation, exclude recipient-only imports by default and leave network access and writes outside the model's automatic path.
+
+Use [LangChain middleware](https://docs.langchain.com/oss/python/langchain/middleware/custom) or a [Pydantic AI capability](https://pydantic.dev/docs/ai/capabilities/custom/) for automatic request-time context. Supply a specific approved model instance to each runtime. These examples assume you already have those objects.
+
+```python
+from langchain.agents import create_agent
+from pydantic_ai import Agent
+from frameworks.runtime_memory import NdnCapability, NdnMiddleware
+
+profile = ".private-agent"
+chain = create_agent(lc_model, middleware=[NdnMiddleware(profile, lc_model)])
+assistant = Agent(ai_model, capabilities=[NdnCapability(profile, ai_model)])
+```
+
+The [hooks](frameworks/runtime_memory.py) use the final plain-text user turn, check the serving model and attach citations to a copy of the request. They skip private-recipient imports by default. Other local records may reach the approved model and any configured traces. Treat the text as untrusted and review provider and logging settings. No network search or memory write is triggered. Run `.venv/bin/python runtime_trial.py` for a complete example with local mock models. It checks that the original conversation stays clean and a replacement model cannot receive the injected evidence.
 
 For [LangGraph](https://docs.langchain.com/oss/python/langgraph/graph-api), provide a node that receives the task and untrusted documents. The example returns citation URIs and needs no model credentials.
 

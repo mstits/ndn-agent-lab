@@ -1,4 +1,20 @@
 {
+  "wireCheck": {
+    "verifiedCalls": 9,
+    "observedGenerations": {
+      "reviewer": [
+        1,
+        2
+      ],
+      "analyst": [
+        1,
+        2
+      ]
+    },
+    "unansweredInterests": 1,
+    "implementation": "python-ndn, PyCryptodome and cryptography MLDSA87"
+  },
+  "readerSigningRoot": "SecureEnclave.MLDSA87",
   "readerKey": "SecureEnclave.MLKEM1024",
   "sites": [
     "macOS",
@@ -6,7 +22,12 @@
   ],
   "transport": "two NDNd forwarders over a mutually authenticated TLS relay",
   "envelope": "ML-KEM-1024 / AES-256-GCM",
-  "signature": "Ed25519",
+  "packetSignature": "Ed25519",
+  "liveAuthentication": "ML-DSA-87",
+  "rotatedGenerations": [
+    2,
+    2
+  ],
   "records": {
     "local": 4096,
     "remoteContributions": 4096
@@ -31,7 +52,7 @@
   "offlineLocalResult": "Harbor operations",
   "noImplicitImport": true,
   "traffic": {
-    "sentBytes": 21486,
-    "receivedBytes": 23440
+    "sentBytes": 147160,
+    "receivedBytes": 144774
   }
 }

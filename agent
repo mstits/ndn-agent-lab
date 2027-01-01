@@ -136,6 +136,9 @@ def main():
     parser.add_argument(
         "mode",
         choices=[
+            "auth-init",
+            "auth-status",
+            "auth-rotate",
             "federated",
             "contribute",
             "contributions",
@@ -199,6 +202,9 @@ def main():
         "device-init",
     ):
         os.execv(CLI, [str(CLI), args.mode, str(profile)])
+    if args.mode in ("auth-init", "auth-status", "auth-rotate"):
+        extra = [args.phrase] if args.phrase else []
+        os.execv(CLI, [str(CLI), args.mode, str(profile), *extra])
     if args.mode == "semantic":
         from model_assets import install
 
@@ -266,12 +272,15 @@ def main():
         )
         peers = json.loads((profile / "agent.json").read_text()).get("peers", {})
         device = json.loads(subprocess.check_output([CLI, "device-pin", profile]))
+        signing = json.loads(subprocess.check_output([CLI, "auth-status", profile]))
         protection = json.loads(subprocess.check_output([CLI, "vault-status", profile]))
         print(
             json.dumps(
                 {
                     "searchPeers": sorted(name for name, p in peers.items() if p.get("search")),
                     "contributionReaders": sorted(name for name, p in peers.items() if p.get("serve_index")),
+                    "mlDsa87Peers": sorted(n for n, p in peers.items() if p.get("ml_dsa_root")),
+                    "mlDsa87": {k: v for k, v in signing.items() if k != "root_pin"} if signing else None,
                     "vaultProtection": protection,
                     "encryption": "AES-256-GCM",
                     "recipientAlgorithm": "ML-KEM-1024",

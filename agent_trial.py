@@ -37,9 +37,14 @@ def execute(argv, body=None, timeout=15):
     return subprocess.check_output(argv, cwd=ROOT, input=body, text=True, timeout=timeout).strip()
 
 
+# Pinned operations include two 8 s Interests, a proof fetch and local key work.
+# Bound the outer test process separately from the protocol deadlines.
+CLIENT_TIMEOUT = 45
+
+
 def local_node(home, method, *args):
     js = NODE + "const [d,m,...a]=process.argv.slice(1);new Agent(d)[m](...a).then(v=>console.log(JSON.stringify(v)))"
-    return json.loads(execute(["node", "-e", js, home, method, *args]))
+    return json.loads(execute(["node", "-e", js, home, method, *args], timeout=CLIENT_TIMEOUT))
 
 
 class Client:
@@ -50,7 +55,7 @@ class Client:
         number = len(self.trace) // 2 + 1
         req = {"id": number, "jsonrpc": "2.0", "method": method, "params": {"_meta": META, **params}}
         await send(self.proc, json.dumps(req))
-        reply = await asyncio.wait_for(receive(self.proc), 10)
+        reply = await asyncio.wait_for(receive(self.proc), CLIENT_TIMEOUT)
         self.trace.extend([req, reply])
         check(reply["id"] == number, "MCP request id mismatch")
         return reply
@@ -86,6 +91,8 @@ def setup_profiles(home, root, sock, remote, container, hardware):
         "delegate": True, "receive": True, "auto_topics": [TOPIC]}})
     seller.update(socket=remote, publish=True, capabilities=["latency-review", "word-count"],
         peers={"reviewer": {"public_key": me["public_key"], "accept_jobs": True, "recipient": recipient}})
+    me["peers"]["analyst"]["ml_dsa_root"] = json.loads(execute(command(container, CLI, "auth-init", WORKER)))["root_pin"]
+    seller["peers"]["reviewer"]["ml_dsa_root"] = json.loads(execute([CLI, "auth-init", home]))["root_pin"]
     if hardware:
         pin = json.loads(execute([CLI, "device-init", home]))
         check(json.loads(execute([CLI, "device-init", home])) == pin, "device key changed")
@@ -295,6 +302,7 @@ async def network(home, trace, on_device, hardware):
 async def integrated_recall(home, trace, note, on_device):
     # Every process, fixture, model and network used here is local. The private note is synthetic.
     from frameworks.ndn_memory import NdnRetriever
+    from runtime_trial import verify as verify_runtime
     from model_assets import MODEL
     from routing import grounded_answer
     task = "Where can I get new car tires?"
@@ -304,6 +312,7 @@ async def integrated_recall(home, trace, note, on_device):
         context = await c.call("ndn_prepare", query=task)
     check(context["evidence"] == [note], "semantic recall after publisher shutdown failed")
     check(not await NdnRetriever(profile=home).ainvoke(task), "private text reached default adapter")
+    await verify_runtime(home, task, note, private=True)
     docs = await NdnRetriever(profile=home, include_private_imports=True).ainvoke(task)
     check(len(docs) == 1 and docs[0].metadata["packet_sha256"] == note["packet_sha256"],
           "Python retriever did not preserve provenance")
@@ -314,7 +323,7 @@ async def integrated_recall(home, trace, note, on_device):
         check(answer["source"]["packet_sha256"] == note["packet_sha256"], "wrong model citation")
     return {"question": task, "keywordMatch": False, "retrieval": context["mode"],
             "privateImportsExcludedByDefault": True, "author": note["author"], "uri": note["uri"],
-            "frameworks": ["LangChain Python", "LangChain JavaScript", "AI SDK with mock provider"],
+            "frameworks": ["Pydantic AI", "LangChain create_agent", "LangChain Python", "LangChain JavaScript", "AI SDK with mock provider"],
             "onDevice": answer}
 
 
@@ -339,6 +348,7 @@ async def main(on_device, integrations=False, hardware=False):
             check(hit["uri"] in [r["uri"] for r in resources], "missing MCP resource")
             content = (await c.request("resources/read", uri=hit["uri"]))["result"]["contents"][0]
             check(json.loads(content["text"]) == hit, "wrong offline citation")
+        report["livePeerAuthentication"] = "ML-DSA-87"
         report["offline"] = ["Python", "Node", "new MCP process"]
         if integrations:
             report["privateRecall"] = await integrated_recall(home, trace, private, on_device)
