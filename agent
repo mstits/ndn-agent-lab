@@ -151,6 +151,8 @@ def main():
             "index",
             "find",
             "init-index",
+            "index-terms",
+            "index-contribution-terms",
             "device-pin",
             "device-init",
             "init",
@@ -198,6 +200,8 @@ def main():
         "archive",
         "index",
         "init-index",
+        "index-terms",
+        "index-contribution-terms",
         "device-pin",
         "device-init",
     ):

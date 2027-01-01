@@ -16,16 +16,20 @@ Use this Rust toolkit when an agent needs a source it can cite across processes 
 
 ## Try it in one command
 
-From this directory run the installer. It builds release binaries, installs a pinned local embedding model, protects the profile, initializes the disk index and verifies the MCP server. It leaves host settings alone.
+The installer builds the Rust binaries, verifies the embedding model, creates a protected profile and checks the MCP server. It leaves host settings alone.
+
+The demo runs in a disposable profile. It checks a citation across MCP restarts. With the model installed it also tests the tires question and an unrelated question. Look for `verifiedAfterRestart`, a citation with an `ndn:` URI and `abstainedOnUnrelated`. No model account or forwarder is needed.
+
+You need Python 3, Git, curl, a current Rust toolchain and a C compiler for bundled SQLite. The installer clones missing sibling repositories into the same parent directory and checks out the exact revisions in [install](install). It tries HTTPS first and can fall back to an authenticated GitHub CLI for restricted repositories. It leaves existing checkouts in place. Use a new parent directory to reproduce the pinned builds.
 
 ```sh
+git clone https://github.com/mstits/ndn-agent-lab.git
+cd ndn-agent-lab
 ./install
 ./agent demo
 ```
 
-The demo runs in a disposable profile. It checks a citation across MCP restarts. With the model installed it also tests the tires question and an unrelated question. Look for `verifiedAfterRestart`, a citation with an `ndn:` URI and `abstainedOnUnrelated`. No model account or forwarder is needed.
-
-You need Python 3, Git, curl, a current Rust toolchain and a C compiler for bundled SQLite. When sibling source trees are missing, the installer uses an authenticated GitHub CLI to fetch the pinned private revisions. It preserves existing sibling checkouts. For a fresh checkout with access to the private repositories, use `gh repo clone mstits/ndn-agent-lab && ./ndn-agent-lab/install`.
+The installer downloads the [English embedding model](THIRD_PARTY.md) into `.build`. The default profile stays offline until you configure a forwarder and peers. See [security and reporting](SECURITY.md) before connecting it to a model or another device.
 
 Use `./install --hardware-vault` on an eligible Mac to [bind the vault to this device](#vault-protection). The separate `./install --device` option enrolls a Secure Enclave key to co-sign delegation grants. Use `./install --device --with-sdk` to include Python, Node, LangChain, the AI SDK and the local test forwarder. This option also needs the [full toolchain](#run-on-a-mac). Repeating installation preserves the profile and existing device reference. Use `--profile /absolute/private/directory` to select a different profile. No service runs in the background after installation.
 
@@ -91,14 +95,20 @@ python3 retrieval_trial.py --archive --followup
 
 ### Retrieval beyond authored examples
 
-The [BEIR FiQA benchmark](https://github.com/beir-cellar/beir) exercises 57,600 nonempty documents and 1,148 labeled queries. A hit means at least one relevant document appeared within the first one or three results. The current hybrid ranker trails the lexical reference on both splits.
+On [BEIR FiQA](https://github.com/beir-cellar/beir), the Rust archive ranked a relevant answer first on 173 of 648 test questions. The original SQLite BM25 baseline did so on 142. The [previous Rust ranker](https://github.com/mstits/ndn-agent-lab/blob/6d46859a8e888edb99c16b0bef12a702a1a404b7/evidence/fiqa.json) had 108 first hits and 181 top-three hits. A hit means at least one labeled answer appeared within the first one or three results.
 
-| Split | Signed archive at 1 | BM25 at 1 | Signed archive at 3 | BM25 at 3 |
-| --- | ---: | ---: | ---: | ---: |
-| [Development](evidence/fiqa-dev.json) | 92/500 | 111/500 | 135/500 | 165/500 |
-| [Test](evidence/fiqa.json) | 108/648 | 142/648 | 181/648 | 211/648 |
+| Method | [Dev at 1](evidence/fiqa-dev.json) | Dev at 3 | [Test at 1](evidence/fiqa.json) | Test at 3 | Test MRR at 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original BM25 | 111/500 | 165/500 | 142/648 | 211/648 | 0.2662 |
+| BM25 with byte limit | 111/500 | 161/500 | 142/648 | 198/648 | 0.2587 |
+| Porter BM25 with title and byte limit | 126/500 | 179/500 | 147/648 | 223/648 | 0.2796 |
+| Signed Rust archive | 138/500 | 189/500 | 173/648 | 236/648 | 0.3099 |
 
-Both paths use whitespace-normalized bodies. We skipped 38 empty rows and shortened 1,062 bodies to 3,000 bytes. Rust verifies signed records, uses synthetic titles and enforces a total context budget of 4,096 bytes. The reference is an in-memory SQLite FTS5 OR query over the body with no context budget. These differences limit comparisons of timing and ranking. The JSON reports include MRR, nDCG, recall and latency. For the next comparison, apply the same byte budget and separate candidate retrieval from reranking. Tune on development queries only.
+The [Rust ranker](https://github.com/mstits/ndn-svs-rs#term-index-and-upgrades) uses BM25 itself. It combines stemmed term matches with local embeddings and gives nearby query words extra weight. We chose the weights on the development split. A separate test with repetitive maintenance logs exposed a problem with common words, so we corrected term filtering and repeated both FiQA splits. We had already used this test set to measure earlier versions. These results describe one English corpus.
+
+Compared with the original BM25, Rust gained a correct first result on 61 questions and lost one on 30. The two-sided exact McNemar p-values were 0.0015 for the first result and 0.0124 for the top three. Against Porter BM25, Rust won 42 and lost 16 at rank one (p = 0.00086). The top-three difference was inconclusive (33 wins, 20 losses, p = 0.098). These comparisons are unadjusted. Rust still missed every labeled answer in the first three results for 412 questions.
+
+We normalized whitespace, skipped 38 empty rows and shortened 1,062 bodies to 3,000 UTF-8 bytes. Each system searched the same 57,600 bodies. The original FTS5 reference ranks body text with an OR over distinct query terms. The budgeted references inspect up to 112 candidates and use Rust's 4,096-byte combined title and body limit. Porter BM25 also indexes the synthetic titles. Rust verifies signed records. FTS5 runs in memory. The timing columns in the JSON reports measure different workloads.
 
 Run the [benchmark](benchmark_fiqa.py) after installing the SDK. The first command downloads the pinned dataset into the ignored build cache. Only aggregate measurements are tracked.
 
@@ -164,18 +174,22 @@ If your previous profile has `state.age`, stop writers and use the [v1 importer]
 
 The [Rust implementation](https://github.com/mstits/ndn-svs-rs#persistent-local-archive) keeps a bounded working set in the encrypted vault and an encrypted local archive in SQLite. The same `prepare` operation searches both. Use `./agent archive < notes.jsonl` for bulk ingestion, then `./agent index` to inspect counts. Each JSON line has a `topic` and `text`. The Node and Python bindings expose `archive(entries)` plus `indexStats()` and `index_stats()`, respectively. After 256 active memories, local saves spill into an initialized archive. Remote acquisitions, recipient-only transfers and listings stay in the bounded working set. Only the original owner may write the archive.
 
-An initial search probes 12 of 128 clusters after training. A weak first pass without an exact title widens to the remaining encrypted pages. Results are approximate. The archive hides text and vectors but still exposes file sizes, clustering and repeated title tags. Keep the entire profile private. The data keys are wrapped by a vault identity stored in the same directory.
+An initial search probes 12 of 128 clusters after training. A weak first pass without an exact title widens to the remaining encrypted pages. Results are approximate. New indexes also store encrypted term matches. Search starts using them at 256 indexed records. The database exposes file sizes, clustering, repeated title and stem tags, approximate term frequencies and slot ranges. Keep the entire profile private. The data keys are wrapped by a vault identity stored in the same directory.
+
+Existing vector-only indexes remain readable. To enable word matches on an older profile, stop writers and back it up. Run `./agent index-terms` for the private archive. Run `./agent index-contribution-terms` separately if a contributions index exists. Each command verifies signed packets and builds its own encrypted index in one transaction. Older binaries cannot open the converted format. Test a disposable upgrade with `python3 check_terms.py --previous /path/to/old/ndn-agent`.
 
 Run the [scale test](scale_trial.py) after installation. It uses a fresh temporary profile, signs and embeds every generated note and removes the database afterward. Reserve several GiB of free space. The [installer test](check_install.py) interrupts an 8,300-record import after the first 8,192 records commit. Replaying the stream adds only the 108 remaining records.
 
 ```sh
-python3 scale_trial.py --records 2000000
+RAYON_NUM_THREADS=10 python3 scale_trial.py --records 2000000
 python3 check_install.py --hardware
 ```
 
 Omit `--hardware` on machines without Apple Secure Enclave support. The [scale run](evidence/scale.json) measures a synthetic maintenance log with eight hand-written notes mixed in. Each query launches a fresh release process. Filesystem caches may be warm. These timings include opening the profile, loading the local model and verifying citations. This is a small retrieval evaluation inside a large collection, with no claim about general-purpose accuracy.
 
-The recorded Mac run stored 2,000,000 individually signed notes in 1.84 GB including encrypted embeddings. Import took 147 seconds including input generation while other builds were active. Eleven fresh-process queries took 140–731 ms with a median of 538 ms. All eight target notes ranked first and all three unrelated questions returned no evidence. Three exact-title reads, a duplicate retry and deletion passed. This run used a software vault. Hardware unwrapping adds overhead.
+The Mac stored 2,000,000 signed notes, encrypted embeddings and term postings in 2.24 GB. The [previous vector-only run](https://github.com/mstits/ndn-agent-lab/blob/6d46859a8e888edb99c16b0bef12a702a1a404b7/evidence/scale.json) used 1.84 GB. Import took 256 seconds including input generation. Eleven fresh-process queries took 152–426 ms with a median of 320 ms. Other work ran concurrently, so these times describe one run. The profile used a software vault.
+
+All eight target notes ranked first and all three unrelated questions returned no evidence. Three exact-title reads, a duplicate retry and deletion passed.
 
 ## Discovery and portable work history
 
@@ -324,11 +338,11 @@ Three Rust publishers synchronize over a private link between macOS and a Linux 
 
 ## Run on a Mac
 
-Clone the four private repositories into one parent directory. Use a GitHub account that has access.
+Clone all four repositories into one parent directory. For restricted repositories, use an account with access.
 
 ```sh
 for repo in ndn-svs-rs ndn-agent-lab ndn-mcp-rs ndn-repo-rs; do
-  gh repo clone "mstits/$repo"
+  git clone "https://github.com/mstits/$repo.git"
 done
 cd ndn-agent-lab
 ./setup.sh
@@ -475,3 +489,11 @@ uv pip install --python .venv/bin/python jsonschema==4.26.0
 .venv/bin/python check_schema.py evidence/agents.json
 .venv/bin/python federated_trial.py --check-schema
 ```
+
+## Related NDN work
+
+The [SVS recovery example](https://github.com/named-data/ndn-101/pull/13) explains why a producer restart changes the sequence space. The [python-ndn test](https://github.com/named-data/python-ndn/pull/120) checks a duplicate producer epoch across the 32-bit sequence boundary. Both are proposals to the upstream projects. This toolkit is maintained independently.
+
+## License
+
+The [MIT License](LICENSE) covers the original code and documentation in this repository. Dependencies retain their own licenses. The installer downloads model weights and the benchmark can download FiQA separately. See [third-party sources and terms](THIRD_PARTY.md).

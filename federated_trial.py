@@ -168,7 +168,15 @@ async def run(home, container, sock, root, guest, remote, hardware, check_schema
                 combined = await search("Radio checklist")
                 assert {h["author"] for h in combined["context"]["evidence"]} == {"reviewer", "analyst"}
                 partial = await search("Operations manuals")
-                assert partial["truncated"] == ["analyst"] and len(partial["context"]["evidence"]) == 1
+                # The publisher can fit only one of its two long manuals in the reply.
+                # The local archive independently matches "operations" in its harbor note.
+                assert partial["responded"] == partial["truncated"] == ["analyst"]
+                assert not partial["unavailable"]
+                assert [(h["author"], h["topic"]) for h in partial["context"]["evidence"]] == [
+                    ("analyst", "Operations manuals"),
+                    ("reviewer", LOCAL),
+                ]
+                assert partial["context"]["text_bytes"] <= 4096
                 for secret in ["Confidential schedule", "Payroll records"]:
                     res = await search(secret)
                     assert res["responded"] == ["analyst"] and all(

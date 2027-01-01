@@ -1,6 +1,6 @@
 # Contributing to the NDN agent lab
 
-Start with a behavior you can reproduce in a disposable profile. A useful change makes it easier to retrieve the right evidence, inspect why it was chosen, or say when a source is unavailable. These repositories are private. Keep reports, test data and proposed changes within the approved workspace.
+Start with a behavior you can reproduce in a disposable profile. A useful change makes it easier to retrieve the right evidence, inspect why it was chosen, or say when a source is unavailable. Use synthetic data in patches. Send sensitive findings through the [private reporting channel](SECURITY.md).
 
 ## First run
 
@@ -31,7 +31,7 @@ Rebuild native bindings after changing Rust with `./setup.sh`. Run `./setup-cont
 
 ## Review and extend the experiments
 
-- Run [the public review fixture](https://github.com/mstits/ndn-agent-security-review) for the protocol in isolation. Use `python3 check_rotation.py` after the lab install to exercise live expiry and concurrent reopening. Run `.venv/bin/python federated_trial.py --check-schema` after building the Linux container for an independent wire check.
+- Run `python3 check_terms.py` to exercise encrypted term blocks and deletion in both indexes. Run [the public review fixture](https://github.com/mstits/ndn-agent-security-review) for the protocol in isolation. Use `python3 check_rotation.py` after the lab install to exercise live expiry and concurrent reopening. Run `.venv/bin/python federated_trial.py --check-schema` after building the Linux container for an independent wire check.
 - Reproduce the [FiQA results](README.md#retrieval-beyond-authored-examples) before proposing retrieval changes. Keep the development split separate. Report the query count and the same reference and byte limits alongside any new result.
 - Run `.venv/bin/python runtime_trial.py` after changing model hooks. Test an unapproved model and a second request without evidence. The runtime tests use mock models.
 

@@ -10,16 +10,19 @@
   "titles": "Synthetic FiQA and document ID. Whitespace normalized for both systems.",
   "rust": "Encrypted SQLite, pinned potion-base-8M, verified signed packets, prepare limits of 3 notes and 4096 text bytes",
   "reference": "In-memory SQLite FTS5 BM25 OR over distinct query terms. Top 3 without a byte budget or verification.",
+  "matchedReferences": "FTS5 top 112, same 4096-byte title plus body budget. BM25 on body and Porter BM25 on title plus body.",
+  "sqliteVersion": "3.55.0",
+  "ranking": "48 stemmed BM25 + 48 vector + 16 exact title candidates. Verified text reranked by BM25, cosine and ordered proximity.",
   "signedArchive": {
     "queries": 648,
-    "hit1": 108,
-    "hit3": 181,
-    "noEvidence": 1,
-    "mrr3": 0.21682,
-    "ndcg3": 0.1589,
-    "recall3": 0.14763,
-    "medianMs": 5.61,
-    "p95Ms": 9.04
+    "hit1": 173,
+    "hit3": 236,
+    "noEvidence": 0,
+    "mrr3": 0.30993,
+    "ndcg3": 0.23813,
+    "recall3": 0.21453,
+    "medianMs": 28.16,
+    "p95Ms": 90.05
   },
   "bm25": {
     "queries": 648,
@@ -29,7 +32,71 @@
     "mrr3": 0.2662,
     "ndcg3": 0.20169,
     "recall3": 0.18951,
-    "medianMs": 49.62,
-    "p95Ms": 90.54
+    "medianMs": 66.4,
+    "p95Ms": 197.89
+  },
+  "bm25Budgeted": {
+    "queries": 648,
+    "hit1": 142,
+    "hit3": 198,
+    "noEvidence": 0,
+    "mrr3": 0.25874,
+    "ndcg3": 0.19313,
+    "recall3": 0.17678,
+    "medianMs": 60.44,
+    "p95Ms": 178.72
+  },
+  "porterBudgeted": {
+    "queries": 648,
+    "hit1": 147,
+    "hit3": 223,
+    "noEvidence": 0,
+    "mrr3": 0.27958,
+    "ndcg3": 0.21633,
+    "recall3": 0.20027,
+    "medianMs": 59.48,
+    "p95Ms": 227.61
+  },
+  "pairedVsBm25": {
+    "hit1": {
+      "rustOnly": 61,
+      "baselineOnly": 30,
+      "ties": 557,
+      "twoSidedExactP": 0.0015165
+    },
+    "hit3": {
+      "rustOnly": 59,
+      "baselineOnly": 34,
+      "ties": 555,
+      "twoSidedExactP": 0.0124006
+    }
+  },
+  "pairedVsBudgeted": {
+    "hit1": {
+      "rustOnly": 61,
+      "baselineOnly": 30,
+      "ties": 557,
+      "twoSidedExactP": 0.0015165
+    },
+    "hit3": {
+      "rustOnly": 66,
+      "baselineOnly": 28,
+      "ties": 554,
+      "twoSidedExactP": 0.0001111
+    }
+  },
+  "pairedVsPorter": {
+    "hit1": {
+      "rustOnly": 42,
+      "baselineOnly": 16,
+      "ties": 590,
+      "twoSidedExactP": 0.0008618
+    },
+    "hit3": {
+      "rustOnly": 33,
+      "baselineOnly": 20,
+      "ties": 595,
+      "twoSidedExactP": 0.0983706
+    }
   }
 }

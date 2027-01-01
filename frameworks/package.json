@@ -1,6 +1,7 @@
 {
   "name": "ndn-memory-integrations",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "dependencies": { "ai": "7.1.23", "@langchain/core": "1.5.7" }
 }

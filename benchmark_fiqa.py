@@ -11,7 +11,7 @@ import tempfile
 import time
 import zipfile
 from collections import defaultdict
-from math import log2
+from math import comb, log2
 from pathlib import Path
 from statistics import median
 
@@ -88,6 +88,40 @@ def score(runs):
     }
 
 
+def paired(rust, reference):
+    """Two-sided exact McNemar test on per-query hits. Ties contribute no votes."""
+    changes = {}
+    for k in (1, 3):
+        wins = losses = 0
+        for (relevant, left, _), (labels, right, _) in zip(rust, reference, strict=True):
+            assert relevant == labels
+            a, b = (bool(relevant.intersection(items[:k])) for items in (left, right))
+            wins += a and not b
+            losses += b and not a
+        n = wins + losses
+        tail = sum(comb(n, i) for i in range(min(wins, losses) + 1)) / (2**n)
+        changes[f"hit{k}"] = {
+            "rustOnly": wins,
+            "baselineOnly": losses,
+            "ties": len(rust) - n,
+            "twoSidedExactP": round(min(1.0, 2 * tail), 7),
+        }
+    return changes
+
+
+def pack(ids, sizes):
+    """Same greedy limit as prepare. Continue past documents that cannot fit."""
+    room = 4096
+    hits = []
+    for doc in ids:
+        if sizes[doc] <= room:
+            room -= sizes[doc]
+            hits.append(doc)
+        if len(hits) >= 3:
+            break
+    return hits
+
+
 def benchmark(archive, profile, split):
     for op, args in [("init", ["reader", "/bench/fiqa"]), ("semantic", [MODEL]), ("init-index", [])]:
         subprocess.run([CLI, op, profile, *args], check=True, stdout=subprocess.DEVNULL)
@@ -102,6 +136,8 @@ def benchmark(archive, profile, split):
     fts = sqlite3.connect(":memory:")
     fts.execute("PRAGMA temp_store=MEMORY")
     fts.execute("CREATE VIRTUAL TABLE reference USING fts5(body, id UNINDEXED)")
+    fts.execute("CREATE VIRTUAL TABLE stemmed USING fts5(body, id UNINDEXED, tokenize='porter unicode61')")
+    sizes = {}
     batch = []
     short = skipped = total = loaded = 0
     with archive.open("fiqa/corpus.jsonl") as corpus:
@@ -117,7 +153,9 @@ def benchmark(archive, profile, split):
                 body = body.encode()[:3000].decode(errors="ignore")
             doc = str(item["_id"])
             batch.append({"topic": "FiQA " + doc, "text": body})
+            sizes[doc] = len(("FiQA " + doc + body).encode())
             fts.execute("INSERT INTO reference VALUES (?,?)", (body, doc))
+            fts.execute("INSERT INTO stemmed VALUES (?,?)", ("FiQA " + doc + " " + body, doc))
             if len(batch) == 4096:
                 loaded += agent.archive(batch)
                 batch = []
@@ -127,6 +165,8 @@ def benchmark(archive, profile, split):
     print("Indexed", loaded, "nonempty documents", file=sys.stderr, flush=True)
     rust = []
     bm25 = []
+    porter = []
+    budgeted = []
     with archive.open("fiqa/queries.jsonl") as queries:
         for line in queries:
             row = json.loads(line)
@@ -137,7 +177,10 @@ def benchmark(archive, profile, split):
             start = time.perf_counter()
             result = agent.prepare(task)
             found = [h["topic"].split()[1] for h in result["evidence"]]
-            rust.append((ids[q], found, (time.perf_counter() - start) * 1000))
+            elapsed = (time.perf_counter() - start) * 1000
+            assert sum(sizes[item] for item in found) == result["text_bytes"] <= 4096
+            assert len(found) <= 3 and len(set(found)) == len(found)
+            rust.append((ids[q], found, elapsed))
             start = time.perf_counter()
             tokens = dict.fromkeys(re.findall(r"\w+", task.lower()))
             expression = " OR ".join('"' + word + '"' for word in tokens)
@@ -145,6 +188,13 @@ def benchmark(archive, profile, split):
                 "SELECT id FROM reference WHERE reference MATCH ? ORDER BY rank LIMIT 3", (expression,)
             )
             bm25.append((ids[q], [r[0] for r in matches], (time.perf_counter() - start) * 1000))
+            for table, target in (("reference", budgeted), ("stemmed", porter)):
+                start = time.perf_counter()
+                rows = fts.execute(
+                    f"SELECT id FROM {table} WHERE {table} MATCH ? ORDER BY rank LIMIT 112", (expression,)
+                )
+                selected = pack([row[0] for row in rows], sizes)
+                target.append((ids[q], selected, (time.perf_counter() - start) * 1000))
             if len(rust) % 100 == 0:
                 print("Scored", len(rust), file=sys.stderr, flush=True)
     fts.close()
@@ -161,8 +211,16 @@ def benchmark(archive, profile, split):
         "titles": "Synthetic FiQA and document ID. Whitespace normalized for both systems.",
         "rust": "Encrypted SQLite, pinned potion-base-8M, verified signed packets, prepare limits of 3 notes and 4096 text bytes",
         "reference": "In-memory SQLite FTS5 BM25 OR over distinct query terms. Top 3 without a byte budget or verification.",
+        "matchedReferences": "FTS5 top 112, same 4096-byte title plus body budget. BM25 on body and Porter BM25 on title plus body.",
+        "sqliteVersion": sqlite3.sqlite_version,
+        "ranking": "48 stemmed BM25 + 48 vector + 16 exact title candidates. Verified text reranked by BM25, cosine and ordered proximity.",
         "signedArchive": score(rust),
         "bm25": score(bm25),
+        "bm25Budgeted": score(budgeted),
+        "porterBudgeted": score(porter),
+        "pairedVsBm25": paired(rust, bm25),
+        "pairedVsBudgeted": paired(rust, budgeted),
+        "pairedVsPorter": paired(rust, porter),
     }
 
 

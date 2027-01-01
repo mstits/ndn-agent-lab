@@ -1,6 +1,7 @@
 {
   "name": "ndn-agent-lab",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@ndn/endpoint": "0.0.20260427",
