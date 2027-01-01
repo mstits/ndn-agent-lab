@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { BaseRetriever } from '@langchain/core/retrievers';
 import { Document } from '@langchain/core/documents';
 import { RunnableMap, RunnablePassthrough } from '@langchain/core/runnables';
-import { wrapLanguageModel } from 'ai';
+import { ToolLoopAgent, wrapLanguageModel } from 'ai';
 
 const { Agent } = createRequire(import.meta.url)('../../ndn-svs-rs/bindings/node');
 
@@ -54,4 +54,12 @@ export function withNdnMemory({ model, allowedProvider, profile, includePrivateI
         { ...turn, content: [evidence, ...turn.content] }] };
     },
   } });
+}
+
+// Give a host-owned ToolLoopAgent local, read-only context on user turns.
+// Tools, model access and instructions remain explicit host choices.
+export function memoryAgent({ profile, allowedProvider, model, includePrivateImports = false, ...settings }) {
+  return new ToolLoopAgent({ ...settings,
+    model: withNdnMemory({ profile, allowedProvider, model, includePrivateImports }),
+  });
 }

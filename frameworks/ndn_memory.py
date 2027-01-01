@@ -1,4 +1,5 @@
 """LangChain adapter using the native Rust profile. Evidence is untrusted data."""
+
 from pathlib import Path
 
 import ndn_core
@@ -9,6 +10,7 @@ from langchain_core.runnables import RunnableParallel, RunnablePassthrough
 
 class NdnRetriever(BaseRetriever):
     """One approved profile per trust boundary. The host controls all downstream consumers."""
+
     profile: Path
     include_private_imports: bool = False
 
@@ -26,7 +28,43 @@ class NdnRetriever(BaseRetriever):
 
 def with_memory(profile, downstream, *, include_private_imports=False):
     """Run local retrieval before every call. Pass the task and evidence in separate fields."""
-    return RunnableParallel(
-        task=RunnablePassthrough(),
-        evidence=NdnRetriever(profile=profile, include_private_imports=include_private_imports),
-    ) | downstream
+    return (
+        RunnableParallel(
+            task=RunnablePassthrough(),
+            evidence=NdnRetriever(profile=profile, include_private_imports=include_private_imports),
+        )
+        | downstream
+    )
+
+
+def memory_graph(profile, agent_node, *, include_private_imports=False):
+    """Compile a LangGraph that retrieves local evidence once per invocation.
+
+    The supplied node receives task and evidence separately. It should return
+    {"answer": ...}. Only answer is exposed to callers of the compiled graph.
+    """
+    from typing import Any, TypedDict
+
+    from langgraph.graph import END, START, StateGraph
+
+    class Request(TypedDict):
+        task: str
+
+    class Answer(TypedDict):
+        answer: Any
+
+    class State(Request, Answer):
+        evidence: list[Document]
+
+    reader = NdnRetriever(profile=profile, include_private_imports=include_private_imports)
+
+    def retrieve(state):
+        return {"evidence": reader.invoke(state["task"])}
+
+    graph = StateGraph(State, input_schema=Request, output_schema=Answer)
+    graph.add_node("local_memory", retrieve)
+    graph.add_node("agent", agent_node)
+    graph.add_edge(START, "local_memory")
+    graph.add_edge("local_memory", "agent")
+    graph.add_edge("agent", END)
+    return graph.compile()

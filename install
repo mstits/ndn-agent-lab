@@ -1,26 +1,28 @@
 #!/usr/bin/env python3
 """Build and check a local Rust memory and MCP installation without modifying host settings."""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 from model_assets import install as assets
 
 LAB = Path(__file__).resolve().parent
 PINS = {
-    "ndn-svs-rs": "95c0ebc5018682a9de8bc673f00aa527ddca11ff",
-    "ndn-mcp-rs": "ebc41e82277b092623cfe530ceeac7e445b9e8e1",
+    "ndn-svs-rs": "f3d49b3c6126eef4537da184cb1795b89b634617",
+    "ndn-mcp-rs": "b324ae6e27bc7eaf904678ba3fc76785e733f492",
     "ndn-repo-rs": "4e2924e97b9e5dbd01ab26469e646f5f16cc50ce",
 }
 
 
 def run(*args, directory=LAB, capture=False):
-    return subprocess.run(args, cwd=directory, check=True, text=True,
-                          stdout=subprocess.PIPE if capture else None).stdout
+    return subprocess.run(
+        args, cwd=directory, check=True, text=True, stdout=subprocess.PIPE if capture else None
+    ).stdout
 
 
 def sibling(name):
@@ -43,19 +45,41 @@ def sibling(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", type=Path, default=LAB / ".private-agent")
+    parser.add_argument(
+        "--hardware-vault",
+        action="store_true",
+        help="Bind the vault to this Mac. Loss of device can mean loss of data.",
+    )
     parser.add_argument("--device", action="store_true", help="Enroll an Apple Secure Enclave job co-signer")
-    parser.add_argument("--with-sdk", action="store_true", help="Also build the Python, Node and framework integrations")
+    parser.add_argument(
+        "--with-sdk", action="store_true", help="Also build the Python, Node and framework integrations"
+    )
     args = parser.parse_args()
     profile = args.profile.expanduser().absolute()
+    if (profile / "state.age").exists() and not (profile / "state.aes").exists():
+        raise SystemExit(
+            "Legacy age profile detected. Follow the README upgrade steps into a new directory first."
+        )
     for dep in ["cargo", "curl", "git"] + (["uv", "npm", "node", "go"] if args.with_sdk else []):
         if not shutil.which(dep):
             parser.error(f"{dep} is required")
-    if args.device and (os.uname().sysname != "Darwin" or not shutil.which("swift")):
-        parser.error("--device requires Swift on an eligible Mac")
+    if (args.device or args.hardware_vault) and (os.uname().sysname != "Darwin" or not shutil.which("swift")):
+        parser.error("Hardware protection requires Swift on an eligible Mac")
     core, server = sibling("ndn-svs-rs"), sibling("ndn-mcp-rs")
     for location, binary in ((core, "ndn-agent"), (server, "ndn-mcp")):
-        run("cargo", "build", "--release", "--locked", "-p", binary, "--bin", binary, "--target-dir", location / "target",
-            directory=location)
+        run(
+            "cargo",
+            "build",
+            "--release",
+            "--locked",
+            "-p",
+            binary,
+            "--bin",
+            binary,
+            "--target-dir",
+            location / "target",
+            directory=location,
+        )
     if args.with_sdk:
         sibling("ndn-repo-rs")
         run("./setup.sh")
@@ -64,13 +88,23 @@ def main():
     model = assets()
     cli = core / "target/release/ndn-agent"
     launcher = LAB / "agent"
-    run(launcher, "init", "--profile", profile, "--installed", capture=True)
+    run(
+        launcher,
+        "init",
+        "--profile",
+        profile,
+        "--installed",
+        *(["--hardware-vault"] if args.hardware_vault else []),
+        capture=True,
+    )
     run(cli, "protect", profile)
     run(cli, "semantic", profile, model, capture=True)
     run(cli, "init-index", profile, capture=True)
     if args.device:
         run(cli, "device-init", profile, capture=True)
     status = json.loads(run(launcher, "doctor", "--profile", profile, capture=True))
+    if args.hardware_vault and status["vaultProtection"] != "SecureEnclave.MLKEM1024":
+        raise SystemExit("Hardware vault required")
     if not status["encrypted"] or "ndn_prepare" not in status["tools"] or status["index"] is None:
         raise SystemExit("Installed profile failed its health check")
     print(json.dumps({**status, "launcher": str(launcher), "mcpConfig": str(profile / "mcp.json")}, indent=2))

@@ -10,6 +10,9 @@ esac
 stage=$(mktemp -d .build/image.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/bin" "$stage/bindings"
+.venv/bin/python model_assets.py
+mkdir -p "$stage/potion"
+cp .build/potion/{config.json,model.safetensors,tokenizer.json} "$stage/potion/"
 cp .build/vm-bin/{node,ndnd,ndn-peer,ndn-agent} "$stage/bin"
 cp .build/vm-bin/ndn.node ../ndn-svs-rs/bindings/node/package.json "$stage/bindings"
 cp -R node_modules "$stage/"

@@ -11,6 +11,7 @@ RUN sh install-model.sh && rm .build/llama.tar.gz && .build/bin/local-choice ana
 
 FROM base AS runtime
 WORKDIR /opt/ndn/ndn-agent-lab
+COPY --chown=0:0 potion/ .build/potion/
 COPY --chown=0:0 bin/ .build/bin/
 COPY --chown=0:0 bindings/ /opt/ndn/ndn-svs-rs/bindings/node/
 COPY --chown=0:0 node_modules/ node_modules/

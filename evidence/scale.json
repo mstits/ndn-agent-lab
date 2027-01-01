@@ -4,80 +4,80 @@
     "records": 2000000,
     "pages": 7883,
     "clusters": 128,
-    "bytes": 1769000960
+    "bytes": 1842900992
   },
-  "buildSecondsIncludingInput": 358.33,
-  "recordsPerSecond": 5581,
+  "buildSecondsIncludingInput": 147.08,
+  "recordsPerSecond": 13598,
   "idempotentRetry": true,
   "queries": [
     {
       "query": "Restore power to a drained accumulator",
       "expected": "Battery maintenance",
       "first": "Battery maintenance",
-      "coldProcessMs": 253.65
+      "coldProcessMs": 139.81
     },
     {
       "query": "Where can I get new car tires?",
       "expected": "Vehicle service",
       "first": "Vehicle service",
-      "coldProcessMs": 897.3
+      "coldProcessMs": 500.56
     },
     {
       "query": "Book a plane journey",
       "expected": "Flight arrangements",
       "first": "Flight arrangements",
-      "coldProcessMs": 852.65
+      "coldProcessMs": 507.81
     },
     {
       "query": "I lost my login credentials",
       "expected": "Access recovery",
       "first": "Access recovery",
-      "coldProcessMs": 199.47
+      "coldProcessMs": 168.63
     },
     {
       "query": "How should I cool produce?",
       "expected": "Food storage",
-      "first": null,
-      "coldProcessMs": 1129.02
+      "first": "Food storage",
+      "coldProcessMs": 613.91
     },
     {
       "query": "Will it be wet and stormy this evening?",
       "expected": "Weather warning",
       "first": "Weather warning",
-      "coldProcessMs": 923.2
+      "coldProcessMs": 538.43
     },
     {
       "query": "How can we prevent data loss?",
       "expected": "Document archive",
-      "first": null,
-      "coldProcessMs": 894.71
+      "first": "Document archive",
+      "coldProcessMs": 659.39
     },
     {
       "query": "Check the boat ropes",
       "expected": "Harbor operations",
       "first": "Harbor operations",
-      "coldProcessMs": 250.22
+      "coldProcessMs": 143.83
     },
     {
       "query": "Who composed the opera Carmen?",
       "expected": null,
       "first": null,
-      "coldProcessMs": 1228.49
+      "coldProcessMs": 572.77
     },
     {
       "query": "How many moons orbit Jupiter?",
       "expected": null,
       "first": null,
-      "coldProcessMs": 999.11
+      "coldProcessMs": 556.98
     },
     {
       "query": "Explain the rules of chess",
       "expected": null,
       "first": null,
-      "coldProcessMs": 948.72
+      "coldProcessMs": 731.1
     }
   ],
-  "topMatches": 6,
+  "topMatches": 8,
   "unrelatedAbstentions": 3,
   "exactTitleAndReadChecks": 3,
   "deletionVerified": true

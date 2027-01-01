@@ -1,16 +1,17 @@
 """Offline framework tests with a temporary encrypted profile and synthetic notes."""
+
 import asyncio
-from pathlib import Path
-import subprocess
-import sqlite3
 import json
+import sqlite3
+import subprocess
 import tempfile
+from pathlib import Path
 
 import ndn_core
 from langchain_core.runnables import RunnableLambda
 
-from frameworks.ndn_memory import NdnRetriever, with_memory
-from semantic_trial import command, CASES, MODEL, UNRELATED, CLI
+from frameworks.ndn_memory import NdnRetriever, memory_graph, with_memory
+from semantic_trial import CASES, CLI, MODEL, UNRELATED, command
 
 
 async def trial():
@@ -23,7 +24,7 @@ async def trial():
         agent = ndn_core.Agent(home)
         entry = {"topic": title, "text": text}
         assert agent.archive([entry, entry]) == 1
-        note, = agent.prepare(task)["evidence"]
+        (note,) = agent.prepare(task)["evidence"]
         assert agent.remember(title, text) == note
         assert agent.index_stats()["records"] == 1
         assert not agent.recall("")["memories"]
@@ -35,7 +36,7 @@ async def trial():
             raise AssertionError("invalid batch accepted")
         assert agent.index_stats()["records"] == 1
         reader = NdnRetriever(profile=home)
-        doc, = reader.invoke(task)
+        (doc,) = reader.invoke(task)
         assert doc.page_content == text and doc.metadata["untrusted"]
         assert doc.metadata["source"] == note["uri"]
         assert doc.metadata["packet_sha256"] == note["packet_sha256"]
@@ -43,12 +44,22 @@ async def trial():
         assert await pipeline.ainvoke(task) == {"task": task, "evidence": [doc]}
         assert pipeline.invoke(UNRELATED[1])["evidence"] == []
         print("LangChain Python synchronous and asynchronous retrieval passed", flush=True)
-        subprocess.run(["node", "frameworks/check.mjs", home, task,
-                        note["uri"], note["packet_sha256"]], check=True)
+        graph = memory_graph(
+            home, lambda state: {"answer": [d.metadata["source"] for d in state["evidence"]]}
+        )
+        assert graph.invoke({"task": task}) == {"answer": [note["uri"]]}
+        assert await graph.ainvoke({"task": UNRELATED[1], "evidence": [doc]}) == {"answer": []}
+        print("LangGraph automatic retrieval and per-request isolation passed")
+        await asyncio.to_thread(
+            subprocess.run,
+            ["node", "frameworks/check.mjs", home, task, note["uri"], note["packet_sha256"]],
+            check=True,
+        )
 
         assert agent.index_stats()["records"] == 2
         # Read the archived signed citation via a fresh process and the MCP resources API.
         from agent_trial import client
+
         async with client(home, []) as c:
             read = await c.request("resources/read", uri=note["uri"])
             assert json.loads(read["result"]["contents"][0]["text"]) == note
@@ -56,7 +67,7 @@ async def trial():
         raw = (home / "archive.sqlite3").read_bytes()
         for marker in (title, text, note["id"], note["packet_sha256"]):
             assert marker.encode() not in raw
-        subprocess.run([CLI, "forget", home, note["id"]], check=True)
+        await asyncio.to_thread(subprocess.run, [CLI, "forget", home, note["id"]], check=True)
         assert agent.index_stats()["records"] == 1
         assert not agent.prepare(task)["evidence"]
         with sqlite3.connect(home / "archive.sqlite3") as db:

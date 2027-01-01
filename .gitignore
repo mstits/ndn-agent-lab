@@ -6,3 +6,6 @@ __pycache__/
 node_modules/
 
 /.private-agent/
+
+/.private-agent-v1/
+/.private-agent-v2/

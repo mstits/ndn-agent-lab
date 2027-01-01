@@ -1,0 +1,841 @@
+{
+  "fixture": "32 synthetic notes in English. The first set informed tuning. The second was written after freezing the ranker.",
+  "previousCore": "95c0ebc5018682a9de8bc673f00aa527ddca11ff",
+  "activeAndArchiveResultsIdenticalOnFirstSet": true,
+  "regression": {
+    "previous": {
+      "positives": 32,
+      "negatives": 12,
+      "top1": 23,
+      "top3": 24,
+      "wrongFirst": 1,
+      "abstentions": 12
+    },
+    "current": {
+      "positives": 32,
+      "negatives": 12,
+      "top1": 29,
+      "top3": 30,
+      "wrongFirst": 1,
+      "abstentions": 12
+    },
+    "queries": [
+      {
+        "query": "Restore power to a drained accumulator",
+        "expected": "Battery maintenance",
+        "topics": [
+          "Battery maintenance"
+        ],
+        "previousTopics": [
+          "Battery maintenance"
+        ]
+      },
+      {
+        "query": "Where can I get new car tires?",
+        "expected": "Vehicle service",
+        "topics": [
+          "Vehicle service",
+          "Bike repair"
+        ],
+        "previousTopics": [
+          "Vehicle service",
+          "Bike repair"
+        ]
+      },
+      {
+        "query": "Book a plane journey",
+        "expected": "Flight arrangements",
+        "topics": [
+          "Flight arrangements"
+        ],
+        "previousTopics": [
+          "Flight arrangements"
+        ]
+      },
+      {
+        "query": "I lost my login credentials",
+        "expected": "Access recovery",
+        "topics": [
+          "Access recovery"
+        ],
+        "previousTopics": [
+          "Access recovery"
+        ]
+      },
+      {
+        "query": "How should I cool produce?",
+        "expected": "Food storage",
+        "topics": [
+          "Food storage"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "Will it be wet and stormy this evening?",
+        "expected": "Weather warning",
+        "topics": [
+          "Weather warning"
+        ],
+        "previousTopics": [
+          "Weather warning"
+        ]
+      },
+      {
+        "query": "How can we prevent data loss?",
+        "expected": "Document archive",
+        "topics": [
+          "Document archive"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "Check the boat ropes",
+        "expected": "Harbor operations",
+        "topics": [
+          "Harbor operations"
+        ],
+        "previousTopics": [
+          "Harbor operations"
+        ]
+      },
+      {
+        "query": "The wheel on my bike has a puncture",
+        "expected": "Bike repair",
+        "topics": [
+          "Bike repair"
+        ],
+        "previousTopics": [
+          "Bike repair"
+        ]
+      },
+      {
+        "query": "How can I book rail travel?",
+        "expected": "Rail reservation",
+        "topics": [
+          "Rail reservation",
+          "Travel expenses"
+        ],
+        "previousTopics": [
+          "Rail reservation",
+          "Travel expenses"
+        ]
+      },
+      {
+        "query": "Where do our nightly database copies go?",
+        "expected": "Server backup",
+        "topics": [
+          "Server backup"
+        ],
+        "previousTopics": [
+          "Server backup"
+        ]
+      },
+      {
+        "query": "Undo a broken software release",
+        "expected": "Release rollback",
+        "topics": [
+          "Release rollback"
+        ],
+        "previousTopics": [
+          "Release rollback"
+        ]
+      },
+      {
+        "query": "How do I claim money back for work travel?",
+        "expected": "Travel expenses",
+        "topics": [
+          "Travel expenses"
+        ],
+        "previousTopics": [
+          "Travel expenses"
+        ]
+      },
+      {
+        "query": "Who approves large purchases?",
+        "expected": "Expense approval",
+        "topics": [
+          "Expense approval"
+        ],
+        "previousTopics": [
+          "Expense approval"
+        ]
+      },
+      {
+        "query": "Book a room for the team discussion",
+        "expected": "Meeting room",
+        "topics": [
+          "Meeting room"
+        ],
+        "previousTopics": [
+          "Meeting room"
+        ]
+      },
+      {
+        "query": "Where is the URL to join the online call?",
+        "expected": "Remote meeting",
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Return a novel when the library is closed",
+        "expected": "Library returns",
+        "topics": [
+          "Library returns"
+        ],
+        "previousTopics": [
+          "Library returns"
+        ]
+      },
+      {
+        "query": "Where do deliveries arrive?",
+        "expected": "Warehouse receiving",
+        "topics": [
+          "Parcel tracking",
+          "Warehouse receiving",
+          "Shipping deadline"
+        ],
+        "previousTopics": [
+          "Parcel tracking",
+          "Shipping deadline",
+          "Warehouse receiving"
+        ]
+      },
+      {
+        "query": "Is my train running behind schedule?",
+        "expected": "Train delays",
+        "topics": [
+          "Train delays",
+          "Rail reservation"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "Where do I go during a twister?",
+        "expected": "Storm shelter",
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "When should the basil get watered?",
+        "expected": "Plant care",
+        "topics": [
+          "Plant care"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "How often does our puppy eat?",
+        "expected": "Pet care",
+        "topics": [
+          "Pet care"
+        ],
+        "previousTopics": [
+          "Pet care"
+        ]
+      },
+      {
+        "query": "Which entrance can staff use?",
+        "expected": "Building access",
+        "topics": [
+          "Building access",
+          "Visitor badge"
+        ],
+        "previousTopics": [
+          "Building access",
+          "Visitor badge"
+        ]
+      },
+      {
+        "query": "Where do visitors sign in?",
+        "expected": "Visitor badge",
+        "topics": [
+          "Visitor badge",
+          "Building access"
+        ],
+        "previousTopics": [
+          "Visitor badge",
+          "Building access"
+        ]
+      },
+      {
+        "query": "How can I trace a package in transit?",
+        "expected": "Parcel tracking",
+        "topics": [
+          "Parcel tracking"
+        ],
+        "previousTopics": [
+          "Parcel tracking"
+        ]
+      },
+      {
+        "query": "When is trash day for recyclables?",
+        "expected": "Waste collection",
+        "topics": [
+          "Waste collection"
+        ],
+        "previousTopics": [
+          "Waste collection"
+        ]
+      },
+      {
+        "query": "The office WiFi is down",
+        "expected": "Network outage",
+        "topics": [
+          "Network outage"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "Check packet delay on the network",
+        "expected": "Network latency",
+        "topics": [
+          "Network latency",
+          "Network outage",
+          "Train delays"
+        ],
+        "previousTopics": [
+          "Network latency",
+          "Network outage",
+          "Train delays"
+        ]
+      },
+      {
+        "query": "How does a new employee get an account?",
+        "expected": "Account creation",
+        "topics": [
+          "Account creation",
+          "Building access"
+        ],
+        "previousTopics": [
+          "Account creation",
+          "Building access"
+        ]
+      },
+      {
+        "query": "How to remove limescale from the coffee pot",
+        "expected": "Coffee machine",
+        "topics": [
+          "Coffee machine"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "When is the cutoff for sending a package today?",
+        "expected": "Shipping deadline",
+        "topics": [
+          "Shipping deadline"
+        ],
+        "previousTopics": [
+          "Shipping deadline"
+        ]
+      },
+      {
+        "query": "Which city hosts our engineering conference?",
+        "expected": "Conference venue",
+        "topics": [
+          "Conference venue",
+          "Remote meeting"
+        ],
+        "previousTopics": [
+          "Conference venue"
+        ]
+      },
+      {
+        "query": "Who composed the opera Carmen?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "How many moons orbit Jupiter?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Explain the rules of chess",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Translate a poem into Portuguese",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Who wrote Hamlet?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Explain continental drift",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "What is the boiling point of gold?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Give me a pasta recipe",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "How many strings are on a violin?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "What is the square root of 144?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Who won the world cup?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Describe the rings of Saturn",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      }
+    ]
+  },
+  "followupArchive": {
+    "previous": {
+      "positives": 32,
+      "negatives": 12,
+      "top1": 27,
+      "top3": 28,
+      "wrongFirst": 1,
+      "abstentions": 11
+    },
+    "current": {
+      "positives": 32,
+      "negatives": 12,
+      "top1": 29,
+      "top3": 30,
+      "wrongFirst": 1,
+      "abstentions": 11
+    },
+    "queries": [
+      {
+        "query": "My batteries are flat. How can I charge them?",
+        "expected": "Battery maintenance",
+        "topics": [
+          "Battery maintenance"
+        ],
+        "previousTopics": [
+          "Battery maintenance"
+        ]
+      },
+      {
+        "query": "Where should the mechanic fit replacement tires?",
+        "expected": "Vehicle service",
+        "topics": [
+          "Vehicle service",
+          "Bike repair"
+        ],
+        "previousTopics": [
+          "Vehicle service",
+          "Bike repair"
+        ]
+      },
+      {
+        "query": "How do I reserve a seat on an airplane?",
+        "expected": "Flight arrangements",
+        "topics": [
+          "Flight arrangements"
+        ],
+        "previousTopics": [
+          "Flight arrangements"
+        ]
+      },
+      {
+        "query": "I've been locked out because I forgot my password",
+        "expected": "Access recovery",
+        "topics": [
+          "Access recovery"
+        ],
+        "previousTopics": [
+          "Access recovery"
+        ]
+      },
+      {
+        "query": "What keeps vegetables from spoiling?",
+        "expected": "Food storage",
+        "topics": [
+          "Food storage"
+        ],
+        "previousTopics": [
+          "Food storage"
+        ]
+      },
+      {
+        "query": "Do I need an umbrella tonight?",
+        "expected": "Weather warning",
+        "topics": [
+          "Weather warning"
+        ],
+        "previousTopics": [
+          "Weather warning"
+        ]
+      },
+      {
+        "query": "Where should extra copies of my documents be kept?",
+        "expected": "Document archive",
+        "topics": [
+          "Document archive"
+        ],
+        "previousTopics": [
+          "Document archive"
+        ]
+      },
+      {
+        "query": "What should the crew examine before leaving port?",
+        "expected": "Harbor operations",
+        "topics": [
+          "Harbor operations"
+        ],
+        "previousTopics": [
+          "Harbor operations"
+        ]
+      },
+      {
+        "query": "Is there anything to mend a bicycle puncture?",
+        "expected": "Bike repair",
+        "topics": [
+          "Bike repair"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "Where can I buy tickets for the train?",
+        "expected": "Rail reservation",
+        "topics": [
+          "Rail reservation",
+          "Train delays",
+          "Flight arrangements"
+        ],
+        "previousTopics": [
+          "Rail reservation",
+          "Train delays",
+          "Flight arrangements"
+        ]
+      },
+      {
+        "query": "On which machine are our database snapshots?",
+        "expected": "Server backup",
+        "topics": [
+          "Server backup",
+          "Coffee machine"
+        ],
+        "previousTopics": [
+          "Server backup",
+          "Coffee machine"
+        ]
+      },
+      {
+        "query": "How do we restore an earlier deployment?",
+        "expected": "Release rollback",
+        "topics": [
+          "Release rollback"
+        ],
+        "previousTopics": [
+          "Release rollback"
+        ]
+      },
+      {
+        "query": "What paperwork is needed to reimburse a trip?",
+        "expected": "Travel expenses",
+        "topics": [
+          "Travel expenses"
+        ],
+        "previousTopics": [
+          "Travel expenses"
+        ]
+      },
+      {
+        "query": "Who has to sign off on a costly spending request?",
+        "expected": "Expense approval",
+        "topics": [
+          "Expense approval"
+        ],
+        "previousTopics": [
+          "Expense approval"
+        ]
+      },
+      {
+        "query": "How do we reserve a space to meet in person?",
+        "expected": "Meeting room",
+        "topics": [
+          "Meeting room"
+        ],
+        "previousTopics": [
+          "Meeting room"
+        ]
+      },
+      {
+        "query": "How do I connect to the video conference?",
+        "expected": "Remote meeting",
+        "topics": [
+          "Remote meeting",
+          "Conference venue",
+          "Meeting room"
+        ],
+        "previousTopics": [
+          "Remote meeting",
+          "Meeting room",
+          "Conference venue"
+        ]
+      },
+      {
+        "query": "Where can I drop off books in the evening?",
+        "expected": "Library returns",
+        "topics": [
+          "Library returns",
+          "Waste collection"
+        ],
+        "previousTopics": [
+          "Library returns",
+          "Waste collection"
+        ]
+      },
+      {
+        "query": "Which bay accepts inbound cargo?",
+        "expected": "Warehouse receiving",
+        "topics": [
+          "Warehouse receiving"
+        ],
+        "previousTopics": [
+          "Warehouse receiving"
+        ]
+      },
+      {
+        "query": "Where can I check whether the next train is late?",
+        "expected": "Train delays",
+        "topics": [
+          "Train delays"
+        ],
+        "previousTopics": [
+          "Train delays"
+        ]
+      },
+      {
+        "query": "Where should I take cover in a tornado?",
+        "expected": "Storm shelter",
+        "topics": [
+          "Storm shelter"
+        ],
+        "previousTopics": [
+          "Storm shelter"
+        ]
+      },
+      {
+        "query": "What day do we irrigate the houseplants?",
+        "expected": "Plant care",
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "When is dinner for the dog?",
+        "expected": "Pet care",
+        "topics": [
+          "Pet care"
+        ],
+        "previousTopics": []
+      },
+      {
+        "query": "How do employees get inside the building?",
+        "expected": "Building access",
+        "topics": [
+          "Building access"
+        ],
+        "previousTopics": [
+          "Building access"
+        ]
+      },
+      {
+        "query": "Where does a guest get a pass?",
+        "expected": "Visitor badge",
+        "topics": [
+          "Visitor badge"
+        ],
+        "previousTopics": [
+          "Visitor badge"
+        ]
+      },
+      {
+        "query": "Which number lets me locate a shipment?",
+        "expected": "Parcel tracking",
+        "topics": [
+          "Parcel tracking"
+        ],
+        "previousTopics": [
+          "Parcel tracking"
+        ]
+      },
+      {
+        "query": "When do the recycling containers go out?",
+        "expected": "Waste collection",
+        "topics": [
+          "Waste collection",
+          "Food storage"
+        ],
+        "previousTopics": [
+          "Waste collection"
+        ]
+      },
+      {
+        "query": "What should I reboot if the internet goes offline?",
+        "expected": "Network outage",
+        "topics": [
+          "Network outage"
+        ],
+        "previousTopics": [
+          "Network outage"
+        ]
+      },
+      {
+        "query": "How can we tell how long a packet takes to get back?",
+        "expected": "Network latency",
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "How do we set up access for a newly hired person?",
+        "expected": "Account creation",
+        "topics": [
+          "Account creation"
+        ],
+        "previousTopics": [
+          "Account creation",
+          "Building access"
+        ]
+      },
+      {
+        "query": "How often does the espresso machine need cleaning?",
+        "expected": "Coffee machine",
+        "topics": [
+          "Coffee machine"
+        ],
+        "previousTopics": [
+          "Coffee machine"
+        ]
+      },
+      {
+        "query": "How late can I label an outgoing parcel?",
+        "expected": "Shipping deadline",
+        "topics": [
+          "Parcel tracking",
+          "Shipping deadline"
+        ],
+        "previousTopics": [
+          "Parcel tracking",
+          "Shipping deadline"
+        ]
+      },
+      {
+        "query": "Where are the engineers gathering this year?",
+        "expected": "Conference venue",
+        "topics": [
+          "Conference venue"
+        ],
+        "previousTopics": [
+          "Conference venue"
+        ]
+      },
+      {
+        "query": "What is the distance to Mars?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Identify the painter of Guernica",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "How do I knit a sweater?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Which currency is used in Japan?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "List prime numbers under twenty",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "How does a piano produce sound?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Translate hello into Welsh",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Who won the marathon?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "How do I tune a guitar?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "Describe the water cycle",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      },
+      {
+        "query": "What is a neural network?",
+        "expected": null,
+        "topics": [
+          "Network outage",
+          "Network latency"
+        ],
+        "previousTopics": [
+          "Network outage",
+          "Network latency"
+        ]
+      },
+      {
+        "query": "What age counts as a senior citizen?",
+        "expected": null,
+        "topics": [],
+        "previousTopics": []
+      }
+    ]
+  }
+}

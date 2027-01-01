@@ -1,0 +1,37 @@
+{
+  "readerKey": "SecureEnclave.MLKEM1024",
+  "sites": [
+    "macOS",
+    "ARM64 Linux container on the same Mac"
+  ],
+  "transport": "two NDNd forwarders over a mutually authenticated TLS relay",
+  "envelope": "ML-KEM-1024 / AES-256-GCM",
+  "signature": "Ed25519",
+  "records": {
+    "local": 4096,
+    "remoteContributions": 4096
+  },
+  "bindings": [
+    "Python",
+    "Node.js",
+    "stateless MCP"
+  ],
+  "query": "Where can I get new car tires?",
+  "first": "Vehicle service",
+  "publisherDigestMatched": true,
+  "oversizeReplyReported": true,
+  "schemaMessagesVerified": 6,
+  "combinedAuthors": [
+    "analyst",
+    "reviewer"
+  ],
+  "privateActiveAndArchivedExcluded": true,
+  "livePolicyRemovalAndRestore": true,
+  "withdrawalVerified": true,
+  "offlineLocalResult": "Harbor operations",
+  "noImplicitImport": true,
+  "traffic": {
+    "sentBytes": 21486,
+    "receivedBytes": 23440
+  }
+}
