@@ -1,0 +1,39 @@
+{
+  "name": "ndn-memory",
+  "description": "Retrieve signed local notes across sessions and cite their NDN names and packet digests.",
+  "status": "experimental",
+  "license": "MIT",
+  "repository": "https://github.com/mstits/ndn-agent-lab",
+  "skill": "https://raw.githubusercontent.com/mstits/ndn-agent-lab/main/skills/ndn-memory/SKILL.md",
+  "platforms": ["macOS", "Linux"],
+  "prerequisites": ["Python 3", "Git", "curl", "Rust with Cargo", "C compiler"],
+  "install": ["./install", "--profile", "<profile>"],
+  "installEffects": ["download dependencies and model", "clone missing sibling repositories", "build Rust binaries", "create or update a private profile"],
+  "demo": ["./agent", "demo"],
+  "mcp": {
+    "transport": "stdio",
+    "protocolVersion": "2026-07-28",
+    "stateless": true,
+    "launch": ["./agent", "serve", "--profile", "<profile>"],
+    "inspect": ["./agent", "tools", "--profile", "<profile>"],
+    "freshProfileTools": [
+      {"name": "ndn_prepare", "readOnly": true, "openWorld": false, "required": ["query"]},
+      {"name": "ndn_recall", "readOnly": true, "openWorld": false, "required": ["query"]},
+      {"name": "ndn_remember", "readOnly": false, "openWorld": false, "required": ["topic", "text"]}
+    ]
+  },
+  "retrieval": {
+    "tool": "ndn_prepare",
+    "arguments": {"query": "Where can I get new car tires?"},
+    "evidence": "structuredContent.evidence",
+    "citationFields": ["uri", "author", "packet_sha256"],
+    "textField": "untrusted_text",
+    "emptyResult": "No matching local evidence. Do not invent a citation or expand to network search."
+  },
+  "peersEnabledByDefault": false,
+  "components": {
+    "core": "https://github.com/mstits/ndn-svs-rs",
+    "mcp": "https://github.com/mstits/ndn-mcp-rs",
+    "snapshots": "https://github.com/mstits/ndn-repo-rs"
+  }
+}

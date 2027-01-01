@@ -18,7 +18,7 @@ jobs:
       - name: Check a disposable installation
         working-directory: ndn-agent-lab
         run: |
-          ./install --profile "$RUNNER_TEMP/reader"
+          python3 check_discovery.py
           ./agent demo
           python3 check_terms.py
           python3 check_rotation.py

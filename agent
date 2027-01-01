@@ -157,6 +157,7 @@ def main():
             "device-init",
             "init",
             "serve",
+            "describe",
             "doctor",
             "demo",
             "ask",
@@ -177,6 +178,9 @@ def main():
     args = parser.parse_args()
     if args.hardware_vault and args.mode != "init":
         parser.error("Use --hardware-vault with init or install")
+    if args.mode == "describe":
+        sys.stdout.write((LAB / "capabilities.json").read_text(encoding="utf-8"))
+        return
     profile = args.profile.expanduser().absolute()
     if (
         args.mode in ("demo", "init")
