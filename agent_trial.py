@@ -7,7 +7,6 @@ from pathlib import Path
 import secrets
 import subprocess
 import tempfile
-import time
 
 import ndn_core
 from container_lab import command, endpoint, site
@@ -81,16 +80,17 @@ async def client(home, trace):
 def setup_profiles(home, root, sock, remote, container):
     me = json.loads(execute([CLI, "init", home, "reviewer", root]))
     seller = json.loads(execute(command(container, CLI, "init", WORKER, "analyst", root)))
+    recipient = json.loads(execute([CLI, "recipient", home]))
     me.update(socket=sock, peers={"analyst": {"public_key": seller["public_key"], "catalog": True,
-        "delegate": True, "auto_topics": [TOPIC]}})
+        "delegate": True, "receive": True, "auto_topics": [TOPIC]}})
     seller.update(socket=remote, publish=True, capabilities=["latency-review", "word-count"],
-        peers={"reviewer": {"public_key": me["public_key"], "accept_jobs": True}})
+        peers={"reviewer": {"public_key": me["public_key"], "accept_jobs": True, "recipient": recipient}})
     (home / "agent.json").write_text(json.dumps(me))
     execute(command(container, "python3", "-c",
         "import sys;open('/tmp/analyst/agent.json','w').write(sys.stdin.read())"), json.dumps(seller))
     js = NODE + """const a=new Agent('/tmp/analyst');
     Promise.all([a.remember("Harbor latency","[53,53,144]"),a.remember("Site guide","Inspect the link before rebooting."),
-                 a.remember("Unlisted draft","This stays private.")]).then(items=>console.log(JSON.stringify(items.map(i=>i.id))))"""
+                 a.remember("Vehicle service","Replace worn automobile tyres at the garage.")]).then(items=>console.log(JSON.stringify(items.map(i=>i.id))))"""
     ids = json.loads(execute(command(container, ".build/bin/node", "-e", js)))
     for key in ids[:2]:
         execute(command(container, CLI, "publish", WORKER, key, "600"))
@@ -110,15 +110,15 @@ async def tool_selection(client, tools):
         selected = choice["tool"]
         row = {"question": question, "expected": expected, "selected": selected,
                "executed": False, "matched": selected == expected}
-        # Routing is model-driven. Only these two read-only operations are
+        # Routing is model-driven. Only these read-only operations are
         # enabled for automatic execution, regardless of the expected answer.
         call = automatic_call(choice, question, tools)
         if call:
             response = await client.call(selected, **call["arguments"])
             row["executed"] = True
-            if selected == "ndn_recall":
+            if selected in ("ndn_recall", "ndn_prepare"):
                 row.update(query=call["arguments"]["query"],
-                           citations=[item["uri"] for item in response["memories"]])
+                           citations=[item["uri"] for item in response.get("memories", response.get("evidence"))])
             else:
                 row["agents"] = sorted(response["agents"])
         if not row["executed"] and selected != "none":
@@ -135,7 +135,7 @@ async def online(home, trace, ids, container, on_device):
         tools = (await c.request("tools/list"))["result"]["tools"]
         names = sorted(t["name"] for t in tools)
         check(names == ["ndn_acquire", "ndn_context", "ndn_delegate", "ndn_discover",
-                        "ndn_recall", "ndn_remember"], "unexpected tools")
+                        "ndn_prepare", "ndn_recall", "ndn_receive", "ndn_remember", "ndn_reputation"], "unexpected tools")
         memo = await c.call("ndn_remember", topic="Shift log", text="Check relay Delta before departure.")
         check(local_node(home, "read", memo["id"]) == memo, "Node could not verify MCP memory")
         check(not (await c.call("ndn_recall", query=TOPIC))["memories"], "expected a cold start")
@@ -144,11 +144,19 @@ async def online(home, trace, ids, container, on_device):
         catalog = await c.call("ndn_discover")
         card = catalog["agents"]["analyst"]
         check({o["id"] for o in card["offers"]} == set(ids[:2]), "incorrect listings")
+        handle = json.loads(execute(command(container, CLI, "share", WORKER, ids[2], "reviewer", "600")))
+        private = await c.call("ndn_receive", agent="analyst", handle=handle)
+        check(private["id"] == ids[2] and private["terms"] == "private-recipient", "wrong recipient memory")
+        prepared = await c.call("ndn_prepare", query="Vehicle service")
+        check(prepared["evidence"] == [private], "encrypted context unavailable")
+        after = (await c.call("ndn_discover"))["agents"]["analyst"]
+        check({o["id"] for o in after["offers"]} == set(ids[:2]), "private transfer exposed")
+        execute(command(container, CLI, "unshare", WORKER, handle))
+        check((await c.call("ndn_reputation", agent="analyst"))["checked_jobs"] == 0, "unexpected history")
         guide = await c.call("ndn_acquire", agent="analyst", id=ids[1])
         check(guide["id"] == ids[1], "incorrect acquisition")
         job = dict(agent="analyst", skill="latency-review", id=hit["id"], job="sample-1")
         outcome = await c.call("ndn_delegate", **job)
-        completed = int(time.time())
         check(outcome["input_sha256"] == hit["packet_sha256"] and
               outcome["untrusted_result"] == {"over_limit": 1, "follow_up": "repeatMeasurement"},
               "wrong delegated result")
@@ -162,17 +170,14 @@ async def online(home, trace, ids, container, on_device):
         check(replay == outcome, "job changed on retry")
         # Collect only the signed packets for the completed test job. This
         # audit runs after the NDN call and never supplies the agent with data.
-        results = json.loads(execute(command(container, "python3", "-c",
-            "import json;print(json.dumps(json.load(open('/tmp/analyst/state.json'))['results']))")))
-        check(list(results) == ["reviewer/sample-1"], "expected one durable result")
-        config = json.loads((home / "agent.json").read_text())
-        state = json.loads((home / "state.json").read_text())
-        entry = state["items"][hit["id"]]
-        proof = {"root": config["root"], "reviewer": config["public_key"],
-                 "analyst": config["peers"]["analyst"]["public_key"],
-                 "card": entry["receipt"]["wire"], "challenge": entry["receipt"]["nonce"],
-                 "packet": entry["wire"], "grant": state["jobs"]["sample-1"],
-                 "response": results["reviewer/sample-1"], "completed": completed}
+        count = json.loads(execute(command(container, CLI, "result-count", WORKER)))
+        check(count == 1, "expected one durable result")
+        proof = json.loads(execute([CLI, "proof", home, job["job"]]))
+        proof["reviewer"] = proof.pop("requester")
+        proof["analyst"] = proof.pop("worker")
+        history = await c.call("ndn_reputation", agent="analyst")
+        check(history == dict(worker="analyst", checked_jobs=1, verified_inputs=1, disputed_inputs=0,
+                              skills={"latency-review": {"verified_inputs": 1, "disputed_inputs": 0}}, ignored=0), "incorrect work history")
         execute(command(container, CLI, "withdraw", WORKER, ids[1]))
         updated = (await c.call("ndn_discover"))["agents"]["analyst"]
         check([o["id"] for o in updated["offers"]] == [ids[0]], "withdrawal not visible")
@@ -181,7 +186,8 @@ async def online(home, trace, ids, container, on_device):
         routing = await tool_selection(c, tools) if on_device else None
         return {"routing": routing, "tools": names, "memory": hit, "capabilities": card["capabilities"],
                 "offers": len(card["offers"]), "unlistedHidden": True, "withdrawalEnforced": True,
-                "delegation": outcome, "storedResultsAfterRetry": len(results), "proof": proof,
+                "delegation": outcome, "reputation": history, "privateImport": private["id"],
+                "storedResultsAfterRetry": count, "proof": proof,
                 "conflictingJobDenied": True, "privateInputDenied": True}
 
 
@@ -201,7 +207,33 @@ async def network(home, trace, on_device):
                 return report
 
 
-async def main(on_device):
+async def integrated_recall(home, trace, note, on_device):
+    # Every process, fixture, model and network used here is local. The private note is synthetic.
+    from frameworks.ndn_memory import NdnRetriever
+    from model_assets import MODEL
+    from routing import grounded_answer
+    task = "Where can I get new car tires?"
+    check(not ndn_core.Agent(home).prepare(task)["evidence"], "expected a keyword miss")
+    execute([CLI, "semantic", home, MODEL])
+    async with client(home, trace) as c:
+        context = await c.call("ndn_prepare", query=task)
+    check(context["evidence"] == [note], "semantic recall after publisher shutdown failed")
+    check(not await NdnRetriever(profile=home).ainvoke(task), "private text reached default adapter")
+    docs = await NdnRetriever(profile=home, include_private_imports=True).ainvoke(task)
+    check(len(docs) == 1 and docs[0].metadata["packet_sha256"] == note["packet_sha256"],
+          "Python retriever did not preserve provenance")
+    execute(["node", "frameworks/check.mjs", home, task, note["uri"], note["packet_sha256"], "private"],
+            timeout=60)
+    answer = grounded_answer(task, context) if on_device else None
+    if answer and answer["source"]:
+        check(answer["source"]["packet_sha256"] == note["packet_sha256"], "wrong model citation")
+    return {"question": task, "keywordMatch": False, "retrieval": context["mode"],
+            "privateImportsExcludedByDefault": True, "author": note["author"], "uri": note["uri"],
+            "frameworks": ["LangChain Python", "LangChain JavaScript", "AI SDK with mock provider"],
+            "onDevice": answer}
+
+
+async def main(on_device, integrations=False):
     with tempfile.TemporaryDirectory() as directory:
         home = Path(directory) / "reviewer"
         trace = []
@@ -209,6 +241,11 @@ async def main(on_device):
         # Both forwarders, the first MCP process and the entire publisher are gone.
         hit = report["memory"]
         local = ndn_core.Agent(home)
+        private = local.prepare("Vehicle service")["evidence"][0]
+        check(private["id"] == report["privateImport"], "offline private import")
+        check(local_node(home, "prepare", "Vehicle service")["evidence"] == [private], "Node private import")
+        check(local.reputation("analyst") == local_node(home, "reputation", "analyst") == report["reputation"],
+              "offline work history")
         check(local.context(TOPIC)["memories"][0] == hit, "Python offline recall")
         check(local_node(home, "context", TOPIC)["memories"][0] == hit, "Node offline recall")
         async with client(home, trace) as c:
@@ -218,15 +255,18 @@ async def main(on_device):
             content = (await c.request("resources/read", uri=hit["uri"]))["result"]["contents"][0]
             check(json.loads(content["text"]) == hit, "wrong offline citation")
         report["offline"] = ["Python", "Node", "new MCP process"]
+        if integrations:
+            report["privateRecall"] = await integrated_recall(home, trace, private, on_device)
         config = json.loads((home / "agent.json").read_text())
         report["independentVerification"] = verify(report, config["root"], config["public_key"],
                                                     config["peers"]["analyst"]["public_key"])
         config.update(peers={}, socket=None)
         (home / "agent.json").write_text(json.dumps(config))
+        check(not local.prepare("Vehicle service")["evidence"], "removed private sender remained trusted")
         check(not local.recall(TOPIC)["memories"], "removed publisher remained trusted")
         async with client(home, trace) as c:
             available = (await c.request("tools/list"))["result"]["tools"]
-            check(sorted(t["name"] for t in available) == ["ndn_recall", "ndn_remember"], "offline tool scope")
+            check(sorted(t["name"] for t in available) == ["ndn_prepare", "ndn_recall", "ndn_remember"], "offline tool scope")
         report["trustRemovalEnforced"] = True
         report["mcp"] = {"messages": trace}
         return report
@@ -235,4 +275,10 @@ async def main(on_device):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--on-device", action="store_true")
-    print(json.dumps(asyncio.run(main(parser.parse_args().on_device)), indent=2))
+    parser.add_argument("--integrations", action="store_true", help="Requires ./setup-frameworks.sh")
+    args = parser.parse_args()
+    if args.integrations:
+        import os
+        for flag in ("LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING"):
+            os.environ[flag] = "false"
+    print(json.dumps(asyncio.run(main(args.on_device, args.integrations)), indent=2))

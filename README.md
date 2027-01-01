@@ -23,9 +23,26 @@ On a Mac with Swift and Apple Foundation Models available, let the model choose 
 ./agent ask 'What did the last shift log say to check before departure?'
 ```
 
-`./agent init` creates a private, offline profile in `.private-agent` and prints a launch descriptor. It also saves that descriptor in `.private-agent/mcp.json`. Use the command and arguments in a host that supports [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) over stdio. The launcher leaves host settings alone. Re-running init preserves existing memory. Use `--profile /absolute/directory` for another trust boundary. Never share or commit the directory. It contains a signing seed and plaintext records.
+`./agent init` creates a private, offline profile in `.private-agent` and prints a launch descriptor. It also saves that descriptor in `.private-agent/mcp.json`. Use the command and arguments in a host that supports [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) over stdio. The launcher leaves host settings alone. Re-running init preserves existing memory. Use `--profile /absolute/directory` for another trust boundary. Never share or commit the directory. New profiles encrypt their state. The signing seed and vault identity live in the same directory with owner-only permissions. A process with full access can read the notes. Run `./agent protect` on an older profile before writing. This migrates the current file and leaves any old backup copies untouched.
 
-The [local selection policy](routing.py) allows only recall and discovery to run automatically. The model receives tool names, descriptions and the question. Replies stay outside the selection prompt. Other MCP hosts must enforce their own permission settings. On a fresh profile only recall and save appear in the tool catalog. Use the [Rust profile guide](https://github.com/mstits/ndn-svs-rs#agent-memory-and-exchange) to enable trusted peers.
+The [local selection policy](routing.py) allows automatic local preparation, recall and discovery. The model receives tool names, descriptions and the question. Replies stay outside the selection prompt. Other MCP hosts must enforce their own permission settings. On a fresh profile the catalog contains prepare, recall and save. Use the [Rust profile guide](https://github.com/mstits/ndn-svs-rs#agent-memory-and-exchange) to enable trusted peers.
+
+## Automatic context before a model call
+
+Run these commands after `./agent init`. The first command downloads the three files of [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M/tree/bf8b056651a2c21b8d2565580b8569da283cab23) into the ignored build directory. The installer and Rust loader check their sizes and SHA-256 digests. They total about 31 MB. Inference is local. Keep that directory available for any profile configured to use it.
+
+```sh
+./agent semantic
+printf '%s' 'Replace worn automobile tyres at the garage.' | ./agent remember 'Vehicle service'
+./agent prepare 'Where can I get new car tires?'
+./agent run 'Where can I get new car tires?'
+```
+
+`prepare` works without a generative model. It asks the Rust MCP server for up to three locally verified records with a combined title and body budget of 4,096 UTF-8 bytes. It never imports on a miss. Without a configured embedding model it uses keywords. An unavailable configured model is an error. A process reuses loaded weights and recomputes embeddings from the current verified contents. Similarity scores rank matches and have no interpretation as truth probabilities.
+
+`run` performs this step automatically before asking Apple Foundation Models on an eligible Mac. It gives a tool-free session the question and numbered records. The host takes the citation from the selected original record. No match or invalid selection yields a null answer. A valid citation authenticates the source. Check the answer against it before acting. Questions on the command line may be visible in shell history.
+
+The [small retrieval check](evidence/semantic.json) uses eight English paraphrases chosen to avoid exact word matches. Hybrid search put the intended note first in six cases and abstained on two, about food storage and preventing data loss. Keyword search matched zero. Both abstained on three unrelated questions. This fixture measures regression on these examples only.
 
 ## Handoff across two systems
 
@@ -36,7 +53,9 @@ After running the full Mac setup below, try the [end-to-end example](agent_trial
 .venv/bin/python agent_trial.py --on-device > handoff.json
 ```
 
-The [recorded run](evidence/agents.json) contains synthetic data and the actual MCP transcript. The Linux Node client saved three notes and the operator published two free offers. The Mac requested a topic it had never seen. The Rust server fetched the analyst's signed directory, verified the approved reading and retained a citation. The worker then evaluated the original measurement under a two-minute grant. Retrying the job from Node returned the same result. A conflicting job, an attempt to delegate a private note and acquisition after withdrawal all failed. Python, Node and a new MCP server could retrieve the reading with both forwarders shut down. Removing the publisher from local trust hid the imported record.
+The [recorded run](evidence/agents.json) contains synthetic data and the actual MCP transcript, including the decrypted test note. Never record real private notes in a transcript for sharing. The Linux Node client saved three notes and the operator published two free offers. The Mac requested a topic it had never seen. The Rust server fetched the analyst's signed directory, verified the approved reading and retained a citation. The worker then evaluated the original measurement under a two-minute grant. Retrying the job from Node returned the same result. A conflicting job, an attempt to delegate a private note and acquisition after withdrawal all failed. Python, Node and a new MCP server could retrieve the reading with both forwarders shut down. Removing the publisher from local trust hid the imported records.
+
+The third note went to one recipient through an opaque NDN name. It stayed out of the signed catalog. After both forwarders exited, the Mac resolved the question about car tires against the Linux note about automobile tyres. The on-device answer cited the original Linux packet. The [framework test](frameworks/check.mjs) also checked that the private import was withheld by default. The local reviewer recomputed the latency job, and its per-skill history counted one verified input across both requests. All nine tools were exercised. To repeat this extended run, install the optional integrations below and add `--integrations` to the handoff command.
 
 | Plain-language prompt | Local model selection | Host result |
 | --- | --- | --- |
@@ -45,7 +64,7 @@ The [recorded run](evidence/agents.json) contains synthetic data and the actual 
 | Please remember for future shifts that the new checklist uses channel seven. | Remember | Withheld the write under the automatic read policy |
 | What is 18 plus 24? | None | No tool call |
 
-The model saw the available tools without a protocol-specific example or the expected choices. These four cases demonstrate routing on one device. The separate exchange tests explicitly exercise acquisition and delegation. Use `.venv/bin/python check_schema.py evidence/agents.json` after the optional schema setup below to validate the messages and all six tools' inputs and successful outputs.
+The model saw the available tools without a protocol-specific example or the expected choices. These four cases demonstrate routing on one device. The separate exchange tests explicitly exercise acquisition and delegation. Use `.venv/bin/python check_schema.py evidence/agents.json` after the optional schema setup below to validate the messages and all nine tools' inputs and successful outputs.
 
 ### Check the evidence independently
 
@@ -73,7 +92,45 @@ const agent = new Agent(".private-agent")
 agent.context("Shift log").then(result => console.log(result.memories))
 ```
 
-`read(id)`, `recall(query)`, `context(query)`, `discover()`, `acquire(agent, id)` and `delegate(agent, skill, id, job)` use the same arguments in both SDKs. Use `recall` for local-only search and `context` for local search with automatic import on a miss for explicitly approved topics. Treat signed text and responses as untrusted data.
+`prepare(task)`, `reputation(agent)`, `receive(agent, handle)`, `read(id)`, `recall(query)`, `context(query)`, `discover()`, `acquire(agent, id)` and `delegate(agent, skill, id, job)` use the same arguments in both SDKs. Use `recall` for local-only search and `context` for local search with automatic import on a miss for explicitly approved topics. Treat signed text and responses as untrusted data.
+
+### Native framework integrations
+
+After `./setup.sh`, run the following commands. The final command also needs `./setup-container.sh` and a local Docker engine. Omit `--on-device` to skip the Apple model.
+
+```sh
+./setup-frameworks.sh
+./check-frameworks.sh
+.venv/bin/python agent_trial.py --integrations --on-device
+```
+
+[Python](frameworks/ndn_memory.py) and [JavaScript](frameworks/memory.mjs) provide LangChain retrievers and runnable pipelines. Both preserve the task separately from untrusted documents. The wrapper runs retrieval on every invocation. Use the Python example with `.venv/bin/python` in this directory.
+
+```python
+from frameworks.ndn_memory import with_memory
+from langchain_core.runnables import RunnableLambda
+
+def sources(row):
+    return [doc.metadata["source"] for doc in row["evidence"]]
+
+chain = with_memory(".private-agent", RunnableLambda(sources))
+print(chain.invoke("Where can I get new car tires?"))
+```
+
+```js
+import { NdnRetriever, withNdnMemory } from "./frameworks/memory.mjs"
+const profile = ".private-agent"
+const docs = await new NdnRetriever({ profile }).invoke("Where can I get new car tires?")
+console.log(docs.map(doc => doc.metadata.source))
+
+// Pass the returned model to generateText or streamText in the AI SDK.
+export function attachMemory(model, approvedProviderName) {
+  return withNdnMemory({ model, allowedProvider: approvedProviderName, profile })
+}
+```
+
+The [AI SDK middleware](https://ai-sdk.dev/docs/ai-sdk-core/middleware) adds data to the final user turn and preserves system instructions. It skips non-user turns, empty text and tasks over 2,048 bytes. Its tests inspect the actual generation and streaming requests using a mock provider. The provider name is a configuration check. The host must control the model implementation, destination, tracing and callbacks. Attaching memory can disclose local notes to that provider. Use dedicated profiles and trusted consumers. Framework adapters exclude recipient-only imports unless explicitly enabled with `include_private_imports=True` or `includePrivateImports: true`. This filter applies to these adapters. A trusted local SDK or MCP client with profile access can read authorized imports directly.
+
 
 ## Other experiments
 

@@ -27,7 +27,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.agent.discover()["agents"])
         async with client(self.home, []) as c:
             tools = (await c.request("tools/list"))["result"]["tools"]
-            self.assertEqual(sorted(t["name"] for t in tools), ["ndn_recall", "ndn_remember"])
+            self.assertEqual(sorted(t["name"] for t in tools), ["ndn_prepare", "ndn_recall", "ndn_remember"])
             results = await c.call("ndn_recall", query="Delta")
             self.assertEqual(results["memories"], [hit])
             denied = await c.request("tools/call", name="ndn_acquire",
@@ -51,7 +51,7 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(result["result"]["resources"]), 7)
 
     def test_automatic_selection_is_read_only(self):
-        for name in ["ndn_remember", "ndn_delegate", "ndn_acquire", "ndn_context", "unknown"]:
+        for name in ["ndn_remember", "ndn_delegate", "ndn_acquire", "ndn_context", "ndn_receive", "ndn_reputation", "unknown"]:
             self.assertIsNone(automatic_call({"tool": name}, "work", [{"name": name}]))
         self.assertIsNone(automatic_call({"tool": "ndn_discover"}, "work", []))
         self.assertEqual(automatic_call({"tool": "ndn_recall", "query": ""}, "work",
@@ -61,11 +61,14 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         memory = self.agent.remember("Dock", "private")
         with self.assertRaises(ValueError):
             self.agent.delegate("local", "word-count", memory["id"], "job")
-        state = self.home / "state.json"
-        body = json.loads(state.read_text())
-        body["items"][memory["id"]]["wire"] += "00"
-        state.write_text(json.dumps(body))
-        self.assertEqual(self.agent.recall("Dock")["skipped"], 1)
+        self.assertFalse((self.home / "state.json").exists())
+        state = self.home / "state.age"
+        data = bytearray(state.read_bytes())
+        self.assertNotIn(b"private", data)
+        data[-1] ^= 1
+        state.write_bytes(data)
+        with self.assertRaises(ValueError):
+            self.agent.recall("Dock")
         with self.assertRaises(ValueError):
             self.agent.read(memory["id"])
 

@@ -64,7 +64,7 @@ def smoke():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["init", "serve", "doctor", "demo", "ask", "remember", "recall"])
+    parser.add_argument("mode", choices=["init", "serve", "doctor", "demo", "ask", "run", "semantic", "protect", "prepare", "remember", "recall"])
     parser.add_argument("phrase", nargs="?", help="question, topic for stdin, or search query")
     parser.add_argument("--profile", type=Path, default=LAB / ".private-agent")
     args = parser.parse_args()
@@ -77,8 +77,23 @@ def main():
         os.execv(SERVER, [str(SERVER), "--agent", str(profile)])
     if args.mode == "init":
         init(profile)
-    if args.mode in ("ask", "remember", "recall") and not args.phrase:
+    if args.mode == "semantic":
+        from model_assets import install
+        subprocess.run([CLI, "semantic", profile, install()], check=True)
+        return
+    if args.mode == "protect":
+        subprocess.run([CLI, "protect", profile], check=True)
+        return
+    if args.mode in ("ask", "prepare", "run", "remember", "recall") and not args.phrase:
         parser.error("expected a question, topic or search query")
+    if args.mode in ("prepare", "run"):
+        context = invoke(profile, "tools/call", {
+            "name": "ndn_prepare", "arguments": {"query": args.phrase}})["structuredContent"]
+        if args.mode == "run":
+            from routing import grounded_answer
+            context = grounded_answer(args.phrase, context)
+        print(json.dumps(context, indent=2))
+        return
     if args.mode in ("remember", "recall"):
         os.execv(CLI, [str(CLI), args.mode, str(profile), args.phrase])
     tools = invoke(profile, "tools/list", {})["tools"]
@@ -94,7 +109,10 @@ def main():
         print(json.dumps(answer, indent=2))
         return
     if args.mode == "doctor":
-        print(json.dumps({"profile": str(profile), "tools": sorted(t["name"] for t in tools),
+        context = invoke(profile, "tools/call", {
+            "name": "ndn_prepare", "arguments": {"query": "profile check"}})["structuredContent"]
+        print(json.dumps({"profile": str(profile), "retrieval": context["mode"],
+                          "encrypted": (profile / "state.age").is_file(), "tools": sorted(t["name"] for t in tools),
                           "protocol": META["io.modelcontextprotocol/protocolVersion"]}, indent=2))
         return
     descriptor = {"mcpServers": {"ndn": {"command": str(SERVER), "args": ["--agent", str(profile)]}}}

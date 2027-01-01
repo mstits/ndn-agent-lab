@@ -1,0 +1,137 @@
+{
+  "documents": 8,
+  "negativeQueries": [
+    "Who composed the opera Carmen?",
+    "How many moons orbit Jupiter?",
+    "Explain the rules of chess"
+  ],
+  "lexical": {
+    "topMatches": 0,
+    "rows": [
+      {
+        "task": "Restore power to a drained accumulator",
+        "expected": "Battery maintenance",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "Where can I get new car tires?",
+        "expected": "Vehicle service",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "Book a plane journey",
+        "expected": "Flight arrangements",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "I lost my login credentials",
+        "expected": "Access recovery",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "How should I cool produce?",
+        "expected": "Food storage",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "Will it be wet and stormy this evening?",
+        "expected": "Weather warning",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "How can we prevent data loss?",
+        "expected": "Document archive",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "Check the boat ropes",
+        "expected": "Harbor operations",
+        "topics": [],
+        "topMatch": false
+      }
+    ],
+    "unrelatedHits": [
+      [],
+      [],
+      []
+    ]
+  },
+  "model": "minishlab/potion-base-8M",
+  "hybrid": {
+    "topMatches": 6,
+    "rows": [
+      {
+        "task": "Restore power to a drained accumulator",
+        "expected": "Battery maintenance",
+        "topics": [
+          "Battery maintenance"
+        ],
+        "topMatch": true
+      },
+      {
+        "task": "Where can I get new car tires?",
+        "expected": "Vehicle service",
+        "topics": [
+          "Vehicle service"
+        ],
+        "topMatch": true
+      },
+      {
+        "task": "Book a plane journey",
+        "expected": "Flight arrangements",
+        "topics": [
+          "Flight arrangements"
+        ],
+        "topMatch": true
+      },
+      {
+        "task": "I lost my login credentials",
+        "expected": "Access recovery",
+        "topics": [
+          "Access recovery"
+        ],
+        "topMatch": true
+      },
+      {
+        "task": "How should I cool produce?",
+        "expected": "Food storage",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "Will it be wet and stormy this evening?",
+        "expected": "Weather warning",
+        "topics": [
+          "Weather warning"
+        ],
+        "topMatch": true
+      },
+      {
+        "task": "How can we prevent data loss?",
+        "expected": "Document archive",
+        "topics": [],
+        "topMatch": false
+      },
+      {
+        "task": "Check the boat ropes",
+        "expected": "Harbor operations",
+        "topics": [
+          "Harbor operations"
+        ],
+        "topMatch": true
+      }
+    ],
+    "unrelatedHits": [
+      [],
+      [],
+      []
+    ]
+  }
+}
