@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 import ipaddress
 import json
+import os
 from pathlib import Path
 import platform
 from functools import partial
@@ -40,33 +41,52 @@ async def pump(reader, writer, counts, direction):
         await writer.drain()
 
 
-@asynccontextmanager
-async def relay(sock, channel, prefix):
-    # The only idle face on this newly created NDNd is the relay. Install the
-    # route before either agent starts. Fail closed if the face is ambiguous.
-    local = await asyncio.open_unix_connection(sock)
-    tasks = []
-    try:
-        rows = control(sock, "face-list").splitlines()
-        ids = [s.split()[0].split("=")[1] for s in rows
-               if "remote=fd://" in s and "in={0i 0d 0n 0B}" in s]
-        if len(ids) != 1:
-            raise RuntimeError("ambiguous relay face")
-        control(sock, "route-add", "prefix=" + prefix, "face=" + ids[0])
-        group = prefix.rsplit("/", 1)[0] + "/samples"
-        control(sock, "strategy-set", "prefix=" + group, "strategy=/localhost/nfd/strategy/multicast/v=1")
-        control(sock, "route-add", "prefix=" + group + "/v=3", "face=" + ids[0])
-        counts = {"sentBytes": 0, "receivedBytes": 0}
-        tasks = [asyncio.create_task(pump(local[0], channel[1], counts, "sentBytes")),
-                 asyncio.create_task(pump(channel[0], local[1], counts, "receivedBytes"))]
-        yield counts
-        for task in tasks:
-            if task.done():
+def faces(sock, idle=False):
+    return {row.split()[0].split("=")[1] for row in control(sock, "face-list").splitlines()
+            if "remote=fd://" in row and (not idle or "in={0i 0d 0n 0B}" in row)}
+
+
+def route(sock, before, prefix, *extra):
+    ids = faces(sock, idle=True) - before
+    if len(ids) != 1:
+        raise RuntimeError("expected one new idle face")
+    face = "face=" + ids.pop()
+    for role in (prefix, *extra):
+        control(sock, "route-add", "prefix=" + role, face)
+    group = prefix.rsplit("/", 1)[0] + "/samples"
+    control(sock, "strategy-set", "prefix=" + group, "strategy=/localhost/nfd/strategy/multicast/v=1")
+    control(sock, "route-add", "prefix=" + group + "/v=3", face)
+
+
+class Traffic(dict):
+    """Stop forwarding before asking the far end to close its socket."""
+    def __init__(self):
+        super().__init__(sentBytes=0, receivedBytes=0)
+        self.tasks = []
+
+    def quiesce(self):
+        for task in self.tasks:
+            if task.done() and not task.cancelled():
                 task.result()
-    finally:
-        for task in tasks:
+        for task in self.tasks:
             task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+@asynccontextmanager
+async def relay(sock, channel, prefix, *extra):
+    before = faces(sock)
+    local = await asyncio.open_unix_connection(sock)
+    counts = Traffic()
+    try:
+        route(sock, before, prefix, *extra)
+        counts.tasks = [asyncio.create_task(pump(local[0], channel[1], counts, "sentBytes")),
+                        asyncio.create_task(pump(channel[0], local[1], counts, "receivedBytes"))]
+        yield counts
+        counts.quiesce()
+    finally:
+        for task in counts.tasks:
+            task.cancel()
+        await asyncio.gather(*counts.tasks, return_exceptions=True)
         for _, writer in (channel, local):
             writer.close()
 
@@ -75,13 +95,19 @@ def emit(**data):
     print(json.dumps(data), flush=True)
 
 
+def listener_address():
+    if os.getenv("NDN_CONTAINER") == "1":
+        return "0.0.0.0", 6364
+    return next(ip for ip in subprocess.check_output(["hostname", "-I"], text=True).split()
+                if ipaddress.ip_address(ip).version == 4 and ipaddress.ip_address(ip).is_private), 0
+
+
 async def guest(root):
     with tempfile.TemporaryDirectory() as directory, isolated_forwarder() as sock:
         ctx, cert = identity(directory, "guest")
         emit(cert=cert)
         ctx.load_verify_locations(cadata=json.loads(sys.stdin.readline())["cert"])
-        address = next(ip for ip in subprocess.check_output(["hostname", "-I"], text=True).split()
-                       if ipaddress.ip_address(ip).version == 4 and ipaddress.ip_address(ip).is_private)
+        address, port = listener_address()
         link = asyncio.get_running_loop().create_future()
 
         def accept(reader, writer):
@@ -90,7 +116,7 @@ async def guest(root):
             else:
                 link.set_result((reader, writer))
 
-        listener = await asyncio.start_server(accept, address, 0, ssl=ctx, ssl_handshake_timeout=5)
+        listener = await asyncio.start_server(accept, address, port, ssl=ctx, ssl_handshake_timeout=5)
         try:
             emit(address=address, port=listener.sockets[0].getsockname()[1])
             channel = await asyncio.wait_for(link, 15)
@@ -104,6 +130,9 @@ async def guest(root):
 
 
 def remote(machine, *args):
+    if machine.startswith("docker:"):
+        from container_lab import command
+        return command(machine[7:], *args)
     return ["orb", "-m", machine, "-w", "/", "sh", "-ec",
             'cd "$HOME/ndn-lab/ndn-agent-lab"; exec "$@"', "runner", *args]
 
@@ -127,6 +156,9 @@ async def host(machine, sock, root, mode):
             proc.stdin.write((json.dumps({"cert": cert}) + "\n").encode())
             await proc.stdin.drain()
             address = await receive()
+            if machine.startswith("docker:"):
+                from container_lab import endpoint
+                address["address"], address["port"] = endpoint(machine[7:])
             if not ipaddress.ip_address(address["address"]).is_private:
                 raise ValueError("expected private guest address")
             channel = await asyncio.wait_for(asyncio.open_connection(
@@ -137,6 +169,7 @@ async def host(machine, sock, root, mode):
                 review, analysis, reviewer, analyst = await run_agents(
                     sock, root, mode, analyst_sock=ready["sock"],
                     analyst_command=remote(machine, ".build/bin/node", "analyst.mjs"))
+                sent.quiesce()
                 proc.stdin.write(b"stop\n")
                 await proc.stdin.drain()
                 received = await receive()
@@ -163,10 +196,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guest", help=argparse.SUPPRESS)
     parser.add_argument("--machine", default="ndn-lab")
+    parser.add_argument("--container", action="store_true", help="Launch an isolated local Docker analyst")
     parser.add_argument("--on-device", action="store_true", help="Local model inference on each OS")
     parser.add_argument("--save", type=Path, help="Keep signed report and decision in a new directory")
     args = parser.parse_args()
-    if args.guest:
+    if args.container:
+        from container_lab import site
+        from live import run
+        with site(models=args.on_device) as container:
+            result = asyncio.run(run("on-device" if args.on_device else "rules", save=args.save,
+                                     exchange=partial(host, "docker:" + container)))
+            print(json.dumps(dict(result, deployment="container"), indent=2))
+    elif args.guest:
         asyncio.run(guest(args.guest))
     else:
         from live import run

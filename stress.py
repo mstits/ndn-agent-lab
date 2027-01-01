@@ -11,13 +11,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 
-def trial(i, *, machines):
+def trial(i, *, machines, container):
     drop = i % 10 == 0
     env = os.environ.copy()
     env["NDN_LAB_SLOW_REVIEW"] = "1" if drop else "0"
     for kind in ("DECISION", "SEGMENT", "SYNC"):
         env["NDN_LAB_DROP_FIRST_" + kind] = "1" if drop else "0"
-    proc = subprocess.run([sys.executable, "machines.py" if machines else "live.py"], cwd=ROOT, env=env,
+    command = [sys.executable, "machines.py" if machines else "live.py"]
+    if container:
+        command.append("--container")
+    proc = subprocess.run(command, cwd=ROOT, env=env,
                           capture_output=True, text=True, timeout=30)
     if proc.returncode or "Non-existent nexthop" in proc.stderr:
         raise RuntimeError(f"trial {i} failed\n{proc.stderr}")
@@ -39,10 +42,14 @@ def trial(i, *, machines):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=20)
-    parser.add_argument("--machines", action="store_true", help="Exercise macOS and the prepared Linux VM")
+    hosts = parser.add_mutually_exclusive_group()
+    hosts.add_argument("--container", action="store_true", help="Exercise macOS and the Docker image")
+    hosts.add_argument("--machines", action="store_true", help="Exercise macOS and the prepared Linux VM")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("runs must be positive")
-    with ThreadPoolExecutor(max_workers=1 if args.machines else 3) as pool:
-        retries = list(pool.map(partial(trial, machines=args.machines), range(args.runs)))
+    machines = args.machines or args.container
+    with ThreadPoolExecutor(max_workers=1 if machines else 3) as pool:
+        run = partial(trial, machines=machines, container=args.container)
+        retries = list(pool.map(run, range(args.runs)))
     print(json.dumps({"passed": len(retries), "forcedRetries": sum(retries)}))

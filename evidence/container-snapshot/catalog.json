@@ -1,0 +1,19 @@
+{
+  "socket": "/unused/ndnd.sock",
+  "objects": [
+    {
+      "id": "report",
+      "name": "/lab/d66c3c7ba690b4d23133f54c/analyst/1a675f3bcc696df376b79c0c24edd7936e2ba4409727c186d4e9206fd76072dd/report",
+      "key_name": "/lab/d66c3c7ba690b4d23133f54c/analyst/1a675f3bcc696df376b79c0c24edd7936e2ba4409727c186d4e9206fd76072dd/KEY/run",
+      "public_key": "d6fbc1f1b0977807c422011c8fed097932dccad38b368af87a0df98c36e3fe4e",
+      "packet_sha256": "743cd14db433402a1a70be13f3448eeefdd8d11abbe42e03ac72c945b437dd4a"
+    },
+    {
+      "id": "decision",
+      "name": "/lab/d66c3c7ba690b4d23133f54c/reviewer/56789adadf69814fdc8ca9193aa6ca7f07a45d8b46fa8712ed80faf3b2647453/decision",
+      "key_name": "/lab/d66c3c7ba690b4d23133f54c/reviewer/56789adadf69814fdc8ca9193aa6ca7f07a45d8b46fa8712ed80faf3b2647453/KEY/run",
+      "public_key": "28c4bcb7df225c8100718548c7ef0d0f0dc7539cae458faff7bb3444ec97cfde",
+      "packet_sha256": "4780add17747c217e846e6b10f428d25fd3f200e3c18031da9cf9141296fc392"
+    }
+  ]
+}

@@ -24,3 +24,5 @@ fi
     fi
     CGO_ENABLED=0 go build -mod=readonly -ldflags "-X github.com/named-data/ndnd/std/utils.NDNdVersion=$rev" -o ../bin/ndnd ./cmd/ndnd
 )
+cargo build --locked --manifest-path ../ndn-svs-rs/Cargo.toml --target-dir ../ndn-svs-rs/target --features unix-client --bin ndn-peer
+cp ../ndn-svs-rs/target/debug/ndn-peer .build/bin/ndn-peer

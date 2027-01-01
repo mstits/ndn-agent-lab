@@ -1,0 +1,944 @@
+{
+  "namespace": "/lab/5e66d89351ec99806736bce8",
+  "deployment": "macOS and Linux container",
+  "publishers": [
+    "reviewer",
+    "observer",
+    "analyst"
+  ],
+  "containerPublisher": "analyst",
+  "keySpan": 3,
+  "periodMs": 80,
+  "links": [
+    {
+      "guestTlsSha256": "7af14c4793e8667783b510c060f63d8dcfac76cefb1d0f7b0fc3848ad51d6b8b",
+      "host": {
+        "sentBytes": 5312,
+        "receivedBytes": 4190
+      },
+      "guest": {
+        "sentBytes": 4190,
+        "receivedBytes": 5312
+      }
+    },
+    {
+      "guestTlsSha256": "22125b251227b6212099d78069b4f10a839b9655a41bb4f4bedc950301d2e2ba",
+      "host": {
+        "sentBytes": 26524,
+        "receivedBytes": 17598
+      },
+      "guest": {
+        "sentBytes": 17598,
+        "receivedBytes": 26524
+      }
+    },
+    {
+      "guestTlsSha256": "ca1a33932ab44ad3b2444bd9a63b133f4c96f4cd1e79beaddd2f1a0672e51f74",
+      "host": {
+        "sentBytes": 24387,
+        "receivedBytes": 16176
+      },
+      "guest": {
+        "sentBytes": 16176,
+        "receivedBytes": 24387
+      }
+    },
+    {
+      "guestTlsSha256": "07bc4dae49a3d6cabca971c70a6175ae4c02407c83ba2a6598d6a1c95329df55",
+      "host": {
+        "sentBytes": 24906,
+        "receivedBytes": 16794
+      },
+      "guest": {
+        "sentBytes": 16794,
+        "receivedBytes": 24906
+      }
+    },
+    {
+      "guestTlsSha256": "a6fe47fe619629c44e1d96f7939849fe1a07dad1b91956585172817a72e3541c",
+      "host": {
+        "sentBytes": 25623,
+        "receivedBytes": 17273
+      },
+      "guest": {
+        "sentBytes": 17273,
+        "receivedBytes": 25623
+      }
+    },
+    {
+      "guestTlsSha256": "f6f78090245fb35a1f435776df5a9de3d75eebaa6ec407133ecbc710d9f588ea",
+      "host": {
+        "sentBytes": 24625,
+        "receivedBytes": 15976
+      },
+      "guest": {
+        "sentBytes": 15976,
+        "receivedBytes": 24625
+      }
+    },
+    {
+      "guestTlsSha256": "d4a561087f6efb0d1bdf6429c06d3f3940a2696c36dbd4139cbad6ab4608de02",
+      "host": {
+        "sentBytes": 24855,
+        "receivedBytes": 16635
+      },
+      "guest": {
+        "sentBytes": 16635,
+        "receivedBytes": 24855
+      }
+    },
+    {
+      "guestTlsSha256": "2f19bb98f47ab1615169ef57d1fa749170eceeae032ef836ef6ec83e4a2fc5d8",
+      "host": {
+        "sentBytes": 23558,
+        "receivedBytes": 16250
+      },
+      "guest": {
+        "sentBytes": 16250,
+        "receivedBytes": 23558
+      }
+    },
+    {
+      "guestTlsSha256": "3530a8616b04c5b07e67f38634c4d02b7cf6e16556d1287be134fbdc43217591",
+      "host": {
+        "sentBytes": 24559,
+        "receivedBytes": 16994
+      },
+      "guest": {
+        "sentBytes": 16994,
+        "receivedBytes": 24559
+      }
+    },
+    {
+      "guestTlsSha256": "68b8e25711b43331230302a997daa35bf09dc60798dc5a60fa15525dd55a6935",
+      "host": {
+        "sentBytes": 28107,
+        "receivedBytes": 19342
+      },
+      "guest": {
+        "sentBytes": 19342,
+        "receivedBytes": 28107
+      }
+    },
+    {
+      "guestTlsSha256": "1af42a2480bcb457df1694911e910af74b7e2fef508fa53228789c6c8b21d713",
+      "host": {
+        "sentBytes": 25983,
+        "receivedBytes": 17319
+      },
+      "guest": {
+        "sentBytes": 17319,
+        "receivedBytes": 25983
+      }
+    },
+    {
+      "guestTlsSha256": "fa05531ce8ecb3f76c0a520072e99c34539cfcf30b57f4879ef05e26fb6607d7",
+      "host": {
+        "sentBytes": 24210,
+        "receivedBytes": 16994
+      },
+      "guest": {
+        "sentBytes": 17319,
+        "receivedBytes": 24210
+      }
+    },
+    {
+      "guestTlsSha256": "f7466769848175bea6c402789cde040cdc1f4555a07bdf05ac5d37cb1b0264dc",
+      "host": {
+        "sentBytes": 24635,
+        "receivedBytes": 15970
+      },
+      "guest": {
+        "sentBytes": 15970,
+        "receivedBytes": 24635
+      }
+    }
+  ],
+  "partitions": [
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 488,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 4,
+          "observer": 3,
+          "analyst": 3
+        },
+        "observer": {
+          "reviewer": 2,
+          "observer": 4,
+          "analyst": 3
+        },
+        "analyst": {
+          "reviewer": 2,
+          "observer": 3,
+          "analyst": 4
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 9,
+          "observer": 9,
+          "analyst": 3
+        },
+        "observer": {
+          "reviewer": 9,
+          "observer": 9,
+          "analyst": 3
+        },
+        "analyst": {
+          "reviewer": 2,
+          "observer": 3,
+          "analyst": 9
+        }
+      },
+      "catchUpMs": 830,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 19,
+          "observer": 19,
+          "analyst": 20
+        },
+        "observer": {
+          "reviewer": 19,
+          "observer": 19,
+          "analyst": 20
+        },
+        "analyst": {
+          "reviewer": 19,
+          "observer": 19,
+          "analyst": 20
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 465,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 20,
+          "observer": 20,
+          "analyst": 21
+        },
+        "observer": {
+          "reviewer": 19,
+          "observer": 20,
+          "analyst": 21
+        },
+        "analyst": {
+          "reviewer": 19,
+          "observer": 20,
+          "analyst": 21
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 25,
+          "observer": 24,
+          "analyst": 21
+        },
+        "observer": {
+          "reviewer": 24,
+          "observer": 25,
+          "analyst": 21
+        },
+        "analyst": {
+          "reviewer": 19,
+          "observer": 20,
+          "analyst": 26
+        }
+      },
+      "catchUpMs": 767,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 34,
+          "observer": 34,
+          "analyst": 36
+        },
+        "observer": {
+          "reviewer": 34,
+          "observer": 34,
+          "analyst": 36
+        },
+        "analyst": {
+          "reviewer": 34,
+          "observer": 34,
+          "analyst": 36
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 451,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 35,
+          "observer": 35,
+          "analyst": 37
+        },
+        "observer": {
+          "reviewer": 35,
+          "observer": 35,
+          "analyst": 37
+        },
+        "analyst": {
+          "reviewer": 35,
+          "observer": 35,
+          "analyst": 37
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 40,
+          "observer": 40,
+          "analyst": 37
+        },
+        "observer": {
+          "reviewer": 40,
+          "observer": 40,
+          "analyst": 37
+        },
+        "analyst": {
+          "reviewer": 35,
+          "observer": 35,
+          "analyst": 42
+        }
+      },
+      "catchUpMs": 831,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 50,
+          "observer": 50,
+          "analyst": 53
+        },
+        "observer": {
+          "reviewer": 50,
+          "observer": 50,
+          "analyst": 53
+        },
+        "analyst": {
+          "reviewer": 50,
+          "observer": 50,
+          "analyst": 53
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 499,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 51,
+          "observer": 51,
+          "analyst": 54
+        },
+        "observer": {
+          "reviewer": 51,
+          "observer": 51,
+          "analyst": 54
+        },
+        "analyst": {
+          "reviewer": 50,
+          "observer": 51,
+          "analyst": 54
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 56,
+          "observer": 56,
+          "analyst": 54
+        },
+        "observer": {
+          "reviewer": 56,
+          "observer": 56,
+          "analyst": 54
+        },
+        "analyst": {
+          "reviewer": 50,
+          "observer": 51,
+          "analyst": 60
+        }
+      },
+      "catchUpMs": 815,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 66,
+          "observer": 66,
+          "analyst": 70
+        },
+        "observer": {
+          "reviewer": 66,
+          "observer": 66,
+          "analyst": 70
+        },
+        "analyst": {
+          "reviewer": 66,
+          "observer": 62,
+          "analyst": 70
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 460,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 67,
+          "observer": 66,
+          "analyst": 71
+        },
+        "observer": {
+          "reviewer": 67,
+          "observer": 67,
+          "analyst": 71
+        },
+        "analyst": {
+          "reviewer": 67,
+          "observer": 66,
+          "analyst": 71
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 72,
+          "observer": 72,
+          "analyst": 71
+        },
+        "observer": {
+          "reviewer": 72,
+          "observer": 72,
+          "analyst": 71
+        },
+        "analyst": {
+          "reviewer": 67,
+          "observer": 66,
+          "analyst": 77
+        }
+      },
+      "catchUpMs": 793,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 81,
+          "observer": 81,
+          "analyst": 86
+        },
+        "observer": {
+          "reviewer": 81,
+          "observer": 81,
+          "analyst": 86
+        },
+        "analyst": {
+          "reviewer": 81,
+          "observer": 81,
+          "analyst": 86
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 459,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 83,
+          "observer": 82,
+          "analyst": 87
+        },
+        "observer": {
+          "reviewer": 82,
+          "observer": 82,
+          "analyst": 87
+        },
+        "analyst": {
+          "reviewer": 82,
+          "observer": 82,
+          "analyst": 88
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 88,
+          "observer": 87,
+          "analyst": 87
+        },
+        "observer": {
+          "reviewer": 87,
+          "observer": 87,
+          "analyst": 87
+        },
+        "analyst": {
+          "reviewer": 82,
+          "observer": 82,
+          "analyst": 93
+        }
+      },
+      "catchUpMs": 794,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 97,
+          "observer": 97,
+          "analyst": 103
+        },
+        "observer": {
+          "reviewer": 97,
+          "observer": 97,
+          "analyst": 103
+        },
+        "analyst": {
+          "reviewer": 97,
+          "observer": 97,
+          "analyst": 103
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 417,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 98,
+          "observer": 98,
+          "analyst": 104
+        },
+        "observer": {
+          "reviewer": 98,
+          "observer": 98,
+          "analyst": 104
+        },
+        "analyst": {
+          "reviewer": 98,
+          "observer": 98,
+          "analyst": 104
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 103,
+          "observer": 103,
+          "analyst": 104
+        },
+        "observer": {
+          "reviewer": 103,
+          "observer": 103,
+          "analyst": 104
+        },
+        "analyst": {
+          "reviewer": 98,
+          "observer": 98,
+          "analyst": 109
+        }
+      },
+      "catchUpMs": 772,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 113,
+          "observer": 112,
+          "analyst": 119
+        },
+        "observer": {
+          "reviewer": 113,
+          "observer": 112,
+          "analyst": 119
+        },
+        "analyst": {
+          "reviewer": 107,
+          "observer": 112,
+          "analyst": 119
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 456,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 113,
+          "observer": 113,
+          "analyst": 120
+        },
+        "observer": {
+          "reviewer": 113,
+          "observer": 113,
+          "analyst": 120
+        },
+        "analyst": {
+          "reviewer": 113,
+          "observer": 113,
+          "analyst": 120
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 118,
+          "observer": 117,
+          "analyst": 120
+        },
+        "observer": {
+          "reviewer": 118,
+          "observer": 118,
+          "analyst": 120
+        },
+        "analyst": {
+          "reviewer": 113,
+          "observer": 113,
+          "analyst": 125
+        }
+      },
+      "catchUpMs": 789,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 128,
+          "observer": 127,
+          "analyst": 135
+        },
+        "observer": {
+          "reviewer": 128,
+          "observer": 127,
+          "analyst": 135
+        },
+        "analyst": {
+          "reviewer": 122,
+          "observer": 127,
+          "analyst": 136
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 464,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 129,
+          "observer": 128,
+          "analyst": 137
+        },
+        "observer": {
+          "reviewer": 129,
+          "observer": 129,
+          "analyst": 137
+        },
+        "analyst": {
+          "reviewer": 129,
+          "observer": 128,
+          "analyst": 137
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 135,
+          "observer": 133,
+          "analyst": 137
+        },
+        "observer": {
+          "reviewer": 134,
+          "observer": 134,
+          "analyst": 137
+        },
+        "analyst": {
+          "reviewer": 129,
+          "observer": 128,
+          "analyst": 142
+        }
+      },
+      "catchUpMs": 972,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 146,
+          "observer": 145,
+          "analyst": 155
+        },
+        "observer": {
+          "reviewer": 146,
+          "observer": 145,
+          "analyst": 155
+        },
+        "analyst": {
+          "reviewer": 140,
+          "observer": 144,
+          "analyst": 155
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 445,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 147,
+          "observer": 145,
+          "analyst": 156
+        },
+        "observer": {
+          "reviewer": 147,
+          "observer": 146,
+          "analyst": 156
+        },
+        "analyst": {
+          "reviewer": 147,
+          "observer": 145,
+          "analyst": 156
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 152,
+          "observer": 150,
+          "analyst": 156
+        },
+        "observer": {
+          "reviewer": 151,
+          "observer": 151,
+          "analyst": 156
+        },
+        "analyst": {
+          "reviewer": 147,
+          "observer": 145,
+          "analyst": 161
+        }
+      },
+      "catchUpMs": 869,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 162,
+          "observer": 161,
+          "analyst": 172
+        },
+        "observer": {
+          "reviewer": 162,
+          "observer": 161,
+          "analyst": 172
+        },
+        "analyst": {
+          "reviewer": 162,
+          "observer": 161,
+          "analyst": 172
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 488,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 163,
+          "observer": 162,
+          "analyst": 173
+        },
+        "observer": {
+          "reviewer": 163,
+          "observer": 162,
+          "analyst": 173
+        },
+        "analyst": {
+          "reviewer": 163,
+          "observer": 162,
+          "analyst": 173
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 169,
+          "observer": 167,
+          "analyst": 173
+        },
+        "observer": {
+          "reviewer": 168,
+          "observer": 167,
+          "analyst": 173
+        },
+        "analyst": {
+          "reviewer": 163,
+          "observer": 162,
+          "analyst": 179
+        }
+      },
+      "catchUpMs": 774,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 178,
+          "observer": 176,
+          "analyst": 190
+        },
+        "observer": {
+          "reviewer": 178,
+          "observer": 176,
+          "analyst": 190
+        },
+        "analyst": {
+          "reviewer": 178,
+          "observer": 176,
+          "analyst": 190
+        }
+      }
+    },
+    {
+      "enrollmentsDuringCut": 0,
+      "earlierPacketsDelivered": 0,
+      "offlineMs": 456,
+      "disconnected": {
+        "reviewer": {
+          "reviewer": 179,
+          "observer": 177,
+          "analyst": 190
+        },
+        "observer": {
+          "reviewer": 179,
+          "observer": 177,
+          "analyst": 190
+        },
+        "analyst": {
+          "reviewer": 179,
+          "observer": 177,
+          "analyst": 191
+        }
+      },
+      "beforeReconnect": {
+        "reviewer": {
+          "reviewer": 184,
+          "observer": 182,
+          "analyst": 190
+        },
+        "observer": {
+          "reviewer": 184,
+          "observer": 182,
+          "analyst": 190
+        },
+        "analyst": {
+          "reviewer": 179,
+          "observer": 177,
+          "analyst": 196
+        }
+      },
+      "catchUpMs": 820,
+      "recoveredWhilePublishing": {
+        "reviewer": {
+          "reviewer": 195,
+          "observer": 192,
+          "analyst": 207
+        },
+        "observer": {
+          "reviewer": 194,
+          "observer": 193,
+          "analyst": 207
+        },
+        "analyst": {
+          "reviewer": 194,
+          "observer": 188,
+          "analyst": 207
+        }
+      }
+    }
+  ],
+  "verifiedPerReplica": 595,
+  "replicas": {
+    "reviewer": {
+      "announcementCount": 195,
+      "dropped": 0,
+      "pending": 0,
+      "received": 326,
+      "rejected": 0,
+      "retries": 2,
+      "served": 260,
+      "standby": 5,
+      "status": {
+        "analyst": {
+          "advertised": 207,
+          "certificates": 69,
+          "delivered": 207,
+          "digest": "e80ae85773967db44bf930c8564e871759489b47d847528ec6515c8dfa0d82cd"
+        },
+        "observer": {
+          "advertised": 193,
+          "certificates": 65,
+          "delivered": 193,
+          "digest": "5dc503103260cad80e667c40766bd67e395422ab628046c7cd3bb6444187e409"
+        },
+        "reviewer": {
+          "advertised": 195,
+          "certificates": 65,
+          "delivered": 195,
+          "digest": "20da19f8c160e5146135ef54206a6b5908bbdc98a03a77eb16921a9b81a5f8fd"
+        }
+      }
+    },
+    "observer": {
+      "announcementCount": 193,
+      "dropped": 0,
+      "pending": 0,
+      "received": 328,
+      "rejected": 0,
+      "retries": 2,
+      "served": 258,
+      "standby": 4,
+      "status": {
+        "analyst": {
+          "advertised": 207,
+          "certificates": 69,
+          "delivered": 207,
+          "digest": "e80ae85773967db44bf930c8564e871759489b47d847528ec6515c8dfa0d82cd"
+        },
+        "observer": {
+          "advertised": 193,
+          "certificates": 65,
+          "delivered": 193,
+          "digest": "5dc503103260cad80e667c40766bd67e395422ab628046c7cd3bb6444187e409"
+        },
+        "reviewer": {
+          "advertised": 195,
+          "certificates": 65,
+          "delivered": 195,
+          "digest": "20da19f8c160e5146135ef54206a6b5908bbdc98a03a77eb16921a9b81a5f8fd"
+        }
+      }
+    },
+    "analyst": {
+      "announcementCount": 207,
+      "dropped": 12,
+      "pending": 0,
+      "received": 237,
+      "rejected": 0,
+      "retries": 16,
+      "served": 276,
+      "standby": 5,
+      "status": {
+        "analyst": {
+          "advertised": 207,
+          "certificates": 69,
+          "delivered": 207,
+          "digest": "e80ae85773967db44bf930c8564e871759489b47d847528ec6515c8dfa0d82cd"
+        },
+        "observer": {
+          "advertised": 193,
+          "certificates": 65,
+          "delivered": 193,
+          "digest": "5dc503103260cad80e667c40766bd67e395422ab628046c7cd3bb6444187e409"
+        },
+        "reviewer": {
+          "advertised": 195,
+          "certificates": 65,
+          "delivered": 195,
+          "digest": "20da19f8c160e5146135ef54206a6b5908bbdc98a03a77eb16921a9b81a5f8fd"
+        }
+      }
+    }
+  },
+  "boot": 1798772709,
+  "authority": "e4b1fd62ad161a56636a940b70d0afe1ef4b28f33ed3f15370ddb22575e0c653",
+  "verifiedAt": 1798772728,
+  "independentCheck": {
+    "publications": 595,
+    "certificates": 199,
+    "archiveSha256": "131560cbea50cdaf03eea7dd82a999ddeb779e62006238fb8b6d116578381c0e"
+  }
+}

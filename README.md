@@ -1,6 +1,6 @@
-# Two agents exchanging signed NDN Data
+# Continuous Rust NDN publishers and model-assisted agents
 
-The Python reviewer runs on macOS. The JavaScript analyst runs either on the same Mac or in an isolated Ubuntu VM. Each uses native [Rust bindings](https://github.com/mstits/ndn-svs-rs) to verify peer identity, Sync announcements, evidence and delivery. The agents can use local models or deterministic rules.
+Three Rust publishers synchronize over a private link between macOS and a Linux container. The two-agent workflow pairs a Python reviewer on macOS with a JavaScript analyst on the Mac, in Docker or in an isolated Ubuntu VM. Each uses native [Rust bindings](https://github.com/mstits/ndn-svs-rs) to verify peer identity, Sync announcements, evidence and delivery. The agents can use local models or deterministic rules.
 
 [Recorded two-machine exchange](evidence/two-machines.json) · [Signed packet catalog](evidence/two-machines-snapshot/catalog.json) · [Single-Mac recording](evidence/on-device.json)
 
@@ -22,7 +22,54 @@ The build uses Git, Rust, Go 1.25 or newer, Python 3.14 via uv, Node and npm. Th
 
 The default run uses rules. The optional `--on-device` mode compiles [LocalChoice.swift](LocalChoice.swift) and requires an eligible Mac with Apple Foundation Models enabled. On one Mac each agent gets a separate local model session. The tested Mac ran macOS 27.3 and Swift 6.4. Model failure ends the run.
 
-## Run across macOS and Ubuntu
+## Continuous publishers and partitions
+
+After `./setup.sh`, use a local Docker engine on Apple Silicon. The tested engine is OrbStack. These commands build the ARM64 Linux runtime and launch a private container on the same Mac.
+
+```sh
+./setup-container.sh
+./check-container.sh
+.venv/bin/python mesh.py --cycles 12 --span 3 --period-ms 80 --loss --save run.ndn > run.json
+.venv/bin/python verify_mesh.py run.json run.ndn
+```
+
+Use a new path for each archive. For an interactive run, `.venv/bin/python mesh.py --follow` keeps all publishers running after the configured cuts. It prints a delivery matrix every five seconds. Stop it with Ctrl-C. To start with an uninterrupted link, add `--cycles 0`.
+
+Two native Rust peers, reviewer and observer, share a Mac forwarder. A third Rust peer, analyst, connects to its own forwarder inside Docker. Each generates and signs independent synthetic observations. Each is also a subscriber. Python provisions roles, routes and the run authority, controls the experiment and checks results. Publication payloads and Sync announcements cross the link as NDN packets. The controller never forwards publications between sites.
+
+The container runs as a non-root user with a read-only root filesystem, a private network and an ephemeral port published only on the Mac's loopback address. The launcher creates a new pair of mutually authenticated TLS identities per connection. It removes the container and network on exit. The image stays local for subsequent runs. No host directory or signing key is mounted.
+
+### How to read the partition test
+
+- Each cycle closes the live TLS stream and both forwarding faces. Both sides continue signing. A healthy local subscriber must make progress. A packet created earlier can finish delivery from cache. Announcing or delivering any remote sequence above its source's cutoff fails the test.
+- Before each cut, publishers enroll a bounded reserve of fresh signing keys. The test fails if a publisher needs another issuer request during the outage. The separate lifecycle and telemetry pipes remain available. The partition affects the NDN link between forwarders.
+- Each signing generation covers `--span` consecutive sequence numbers under one producer. The pinned issuer signs [NDN certificates](https://docs.named-data.net/NDN-packet-spec/current/certificate.html). Retired keys cannot authorize later publications. Consumers fetch the corresponding certificate over NDN to verify each missing packet within its original generation. A rotation drops the old private seed.
+- The Rust peer tracks announced and verified sequences separately. It requests the next missing item per publisher, retries with a fresh nonce and commits only contiguous verified packets. With `--loss`, the Linux peer discards one publication reply after each reconnect. The retry must succeed.
+- Catch-up time starts when both relays are ready. It ends when every replica has verified the missing range plus at least two newer publications from every source. The publishers continue producing during this measurement. Only the final comparison pauses them. All per-publisher packet digests, counts and certificate histories must agree with no pending fetches.
+
+The [12-outage record](evidence/continuous.json) contains 595 unique publications and 199 active certificates across 13 links. All three replicas converged. Each reconnect included a lost reply. Catch-up took 767–972 ms in this run. Forced link removal can produce forwarder warnings about an unavailable face when replies are already in flight.
+
+The [signed archive](evidence/continuous.ndn) holds consecutive original Data packets, including each used certificate before its generation's first publication. [The offline verifier](verify_mesh.py) uses python-ndn and PyCryptodome independently of the Rust codec. It checks the original signatures, key locators, issuer, names, generation boundaries, observation fields and ordered packet digests. The report supplies the trust anchor and recorded verification time. Protect the report separately for real use. Historical replay checks that recorded time, without granting current authority to expired keys.
+
+```sh
+.venv/bin/python verify_mesh.py evidence/continuous.json evidence/continuous.ndn
+```
+
+This is a live lab with fixed membership and one bootstrap epoch per run. The per-run spool is temporary. A container has 128 MiB of scratch space. Continuous mode lasts until stopped or local resources run out. Keys are valid for one hour. The pre-issued reserve covers planned outages, and extended isolation can exhaust it. Process restart, certificate revocation and public testbed deployment need separate work.
+
+## Two model-assisted agents on Docker
+
+The two-agent workflow below is a separate application using the Python and Node bindings, role grants, a segmented transfer, and stateless MCP recovery. To run Qwen in the Linux container and Apple Foundation Models on the Mac, use the optional model image.
+
+```sh
+./setup-container.sh --on-device
+.venv/bin/python machines.py --container --on-device
+.venv/bin/python live.py --restore evidence/container-snapshot
+```
+
+The [recorded container exchange](evidence/container.json) includes the first announcement, middle segment reply and first decision being withheld. The model image contains a locally verified Qwen model and llama.cpp runtime. No model files are in this repository. For the rules-only variant, build the standard image and run `.venv/bin/python machines.py --container`. The [container stress run](evidence/stress-container.json) used `.venv/bin/python stress.py --container --runs 10` and passed all ten runs.
+
+## Optional Ubuntu VM deployment
 
 After setup, install OrbStack on Apple Silicon. The following commands create or reuse an isolated Ubuntu 24.04 ARM64 machine called `ndn-lab`. Setup uses four CPUs, 4 GiB of RAM and a 7 GiB disk limit when creating it. It installs the Rust cross target, a local Zig linker and the guest dependencies, then transfers a Linux build of the analyst, the Node runtime, its dependencies and NDNd. Rerun setup after changing the analyst or native module.
 
@@ -41,7 +88,7 @@ orbctl stop ndn-lab
 
 Each OS runs a separate forwarder with native network listeners disabled. [The relay](machines.py) connects their private Unix faces over one mutually authenticated TLS 1.3 stream on the guest's private IP. Each endpoint generates an ephemeral certificate and key. The launcher provisions public certificates over OrbStack, installs static role routes and enables multicast forwarding for the Sync group. The byte counters cover the NDN stream in each direction before TLS framing. A successful run requires them to match. The guest listener closes after accepting the host. No forwarder or agent is left running.
 
-## How a run works
+## How the two-agent application works
 
 1. A fresh authority signs two role grants valid for 120 seconds. Each process receives the shared namespace, public authority pin and its own grant. Peers fetch each other's grant at `/<run>/<role>/discover` over NDN. Rust checks the issuer, scope, action, expiry and key-derived producer prefix. The launcher checks the discovered identities against the enrolled keys.
 2. The [reviewer](reviewer.py) announces three measurements spanning two synthetic epochs using [SVS v3](https://github.com/named-data/StateVectorSync/blob/main/Specification.md). A Sync Interest carries signed state in ApplicationParameters. The group uses a 1.25 s heartbeat with jitter and a 200 ms suppression period. There is no Sync acknowledgment. The [analyst](analyst.mjs) waits for an authorized vector, limits a batch to eight publications and fetches exact missing names.
@@ -49,7 +96,7 @@ Each OS runs a separate forwarder with native network listeners disabled. [The r
 4. The reviewer recomputes the classification and signs a decision bound to the report hash. Models see only numeric inputs and enumerated advice. Host policy permits monitoring up to 100 ms and requires a follow-up above that threshold. No action executes. The analyst verifies the decision and signs a receipt bound to its hash. Both producers remain available until the reviewer verifies that receipt. Retransmissions preserve the pending Interest token and use fresh nonces.
 5. The agents and any VM relay stop. Fresh Rust MCP server processes read the report and decision from the Mac's cache. The client checks access control, exact packet fingerprints and the increase in cache hits. The Rust repository captures those packets. The forwarder stops and an empty one starts. Both reads must then succeed through the disk repository with identical results.
 
-The experiment uses separate OS environments on one computer and a private NDN network. A run has one sample publisher and one finite acquisition. The epochs simulate a restart. A common authority and fixed role names provide bootstrap trust. Open-ended peer discovery, certificate rotation and revocation, continuous multi-publisher Sync, and deployment on the public testbed remain future work.
+The model-assisted run uses a single sample publisher with two simulated epochs. It retains its short-lived role grants. The continuous Rust peers above exercise the rotating NDN certificates. Both deployments use a private network on one Mac.
 
 ## Reproduce delivery failures and replay the evidence
 
