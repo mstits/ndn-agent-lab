@@ -26,3 +26,5 @@ fi
 )
 cargo build --locked --manifest-path ../ndn-svs-rs/Cargo.toml --target-dir ../ndn-svs-rs/target --features unix-client --bin ndn-peer
 cp ../ndn-svs-rs/target/debug/ndn-peer .build/bin/ndn-peer
+cargo build --locked --manifest-path ../ndn-svs-rs/Cargo.toml --target-dir ../ndn-svs-rs/target -p ndn-agent
+cp ../ndn-svs-rs/target/debug/ndn-agent .build/bin/ndn-agent

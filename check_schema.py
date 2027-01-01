@@ -39,9 +39,25 @@ def validate_live(schema, report):
         Draft202012Validator({**schema, "$ref": f"#/$defs/{kind}"}).validate(message)
     required = set(notifications.values()) | {"SubscriptionsListenRequest",
         "SubscriptionsListenResultResponse", "ReadResourceResultResponse", "JSONRPCErrorResponse"}
+    if "delegation" in report:
+        required = {method + suffix for method in METHODS.values()
+                    for suffix in ("Request", "ResultResponse")}
+        tools = {tool["name"]: tool for row in messages for tool in row.get("result", {}).get("tools", [])}
+        called = set()
+        for req, reply in zip(messages[::2], messages[1::2], strict=True):
+            if req["method"] != "tools/call":
+                continue
+            name = req["params"]["name"]
+            called.add(name)
+            tool = tools[name]
+            Draft202012Validator(tool["inputSchema"]).validate(req["params"]["arguments"])
+            if not reply["result"].get("isError"):
+                Draft202012Validator(tool["outputSchema"]).validate(reply["result"]["structuredContent"])
+        if called != set(tools):
+            raise ValueError("not all agent tools exercised")
     if not required <= kinds:
         raise ValueError("missing live protocol coverage")
-    print(f"Validated {len(messages)} live subscription and resource messages against 2026-07-28")
+    print(f"Validated {len(messages)} captured MCP messages against 2026-07-28")
 
 
 def main():

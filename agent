@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Build the Rust binaries and start a local memory profile for an MCP host."""
+import argparse
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+
+LAB = Path(__file__).resolve().parent
+CORE = LAB.parent / "ndn-svs-rs"
+MCP = LAB.parent / "ndn-mcp-rs"
+CLI = CORE / "target/debug/ndn-agent"
+SERVER = MCP / "target/debug/ndn-mcp"
+META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": {"name": "memory-check", "version": "1"}}
+
+
+def build():
+    for directory, name in ((CORE, "ndn-agent"), (MCP, "ndn-mcp")):
+        subprocess.run(["cargo", "build", "--locked", "-p", name, "--bin", name,
+                        "--target-dir", directory / "target"], cwd=directory, check=True,
+                       stdout=sys.stderr)
+
+
+def init(profile):
+    if not profile.exists():
+        subprocess.run([CLI, "init", profile, "local", "/memory/" + secrets.token_hex(12)],
+                       check=True, stdout=subprocess.DEVNULL)
+
+
+def invoke(profile, name, params):
+    message = {"jsonrpc": "2.0", "id": 1, "method": name, "params": {"_meta": META, **params}}
+    with subprocess.Popen([SERVER, "--agent", profile], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as proc:
+        try:
+            proc.stdin.write(json.dumps(message) + "\n")
+            proc.stdin.flush()
+            row = json.loads(proc.stdout.readline())
+            proc.stdin.close()
+            if proc.wait(timeout=5) or "error" in row or row["result"].get("isError"):
+                raise RuntimeError("MCP request failed")
+            return row["result"]
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
+def smoke():
+    with tempfile.TemporaryDirectory() as path:
+        profile = Path(path) / "memory"
+        init(profile)
+        saved = invoke(profile, "tools/call", {"name": "ndn_remember",
+            "arguments": {"topic": "Handoff", "text": "Check relay Delta before departure."}})
+        found = invoke(profile, "tools/call", {"name": "ndn_recall", "arguments": {"query": "relay"}})
+        memory = found["structuredContent"]["memories"][0]
+        if saved["structuredContent"] != memory:
+            raise RuntimeError("memory changed across server restarts")
+        print(json.dumps({"verifiedAfterRestart": True, "temporaryMemory": memory}, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["init", "serve", "doctor", "demo", "ask", "remember", "recall"])
+    parser.add_argument("phrase", nargs="?", help="question, topic for stdin, or search query")
+    parser.add_argument("--profile", type=Path, default=LAB / ".private-agent")
+    args = parser.parse_args()
+    profile = args.profile.expanduser().absolute()
+    if args.mode in ("demo", "init"):
+        build()
+    if args.mode == "demo":
+        return smoke()
+    if args.mode == "serve":
+        os.execv(SERVER, [str(SERVER), "--agent", str(profile)])
+    if args.mode == "init":
+        init(profile)
+    if args.mode in ("ask", "remember", "recall") and not args.phrase:
+        parser.error("expected a question, topic or search query")
+    if args.mode in ("remember", "recall"):
+        os.execv(CLI, [str(CLI), args.mode, str(profile), args.phrase])
+    tools = invoke(profile, "tools/list", {})["tools"]
+    if args.mode == "ask":
+        from routing import select, automatic_call
+        choice = select(tools, [args.phrase])[0]
+        call = automatic_call(choice, args.phrase, tools)
+        answer = {"selected": choice["tool"], "executed": bool(call)}
+        if call:
+            answer["evidence"] = invoke(profile, "tools/call", call)["structuredContent"]
+        else:
+            answer["reason"] = "no approved read selected"
+        print(json.dumps(answer, indent=2))
+        return
+    if args.mode == "doctor":
+        print(json.dumps({"profile": str(profile), "tools": sorted(t["name"] for t in tools),
+                          "protocol": META["io.modelcontextprotocol/protocolVersion"]}, indent=2))
+        return
+    descriptor = {"mcpServers": {"ndn": {"command": str(SERVER), "args": ["--agent", str(profile)]}}}
+    text = json.dumps(descriptor, indent=2)
+    (profile / "mcp.json").write_text(text + "\n")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,81 @@
-# Continuous Rust NDN publishers and model-assisted agents
+# Private agent memory and verified NDN handoffs
+
+## Try it in one command
+
+In this directory, with the sibling `ndn-svs-rs` and `ndn-mcp-rs` checkouts beside it, run the following command. The local demo needs Python 3, Rust and Cargo. It builds the binaries, saves a signed note in a temporary profile, exits the MCP server, starts another server and verifies that the note and citation are unchanged. It needs no container, model or forwarder.
+
+```sh
+./agent demo
+```
+
+For a persistent local profile, use the following commands.
+
+```sh
+./agent init
+./agent doctor
+printf '%s' 'Check relay Delta before departure.' | ./agent remember 'Shift log'
+./agent recall 'relay'
+```
+
+On a Mac with Swift and Apple Foundation Models available, let the model choose a read tool from the actual catalog. The output contains the selected operation and matching evidence with citations.
+
+```sh
+./agent ask 'What did the last shift log say to check before departure?'
+```
+
+`./agent init` creates a private, offline profile in `.private-agent` and prints a launch descriptor. It also saves that descriptor in `.private-agent/mcp.json`. Use the command and arguments in a host that supports [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) over stdio. The launcher leaves host settings alone. Re-running init preserves existing memory. Use `--profile /absolute/directory` for another trust boundary. Never share or commit the directory. It contains a signing seed and plaintext records.
+
+The [local selection policy](routing.py) allows only recall and discovery to run automatically. The model receives tool names, descriptions and the question. Replies stay outside the selection prompt. Other MCP hosts must enforce their own permission settings. On a fresh profile only recall and save appear in the tool catalog. Use the [Rust profile guide](https://github.com/mstits/ndn-svs-rs#agent-memory-and-exchange) to enable trusted peers.
+
+## Handoff across two systems
+
+After running the full Mac setup below, try the [end-to-end example](agent_trial.py) with Docker. Omit `--on-device` for the same protocol tests without model selection.
+
+```sh
+./setup-container.sh
+.venv/bin/python agent_trial.py --on-device > handoff.json
+```
+
+The [recorded run](evidence/agents.json) contains synthetic data and the actual MCP transcript. The Linux Node client saved three notes and the operator published two free offers. The Mac requested a topic it had never seen. The Rust server fetched the analyst's signed directory, verified the approved reading and retained a citation. The worker then evaluated the original measurement under a two-minute grant. Retrying the job from Node returned the same result. A conflicting job, an attempt to delegate a private note and acquisition after withdrawal all failed. Python, Node and a new MCP server could retrieve the reading with both forwarders shut down. Removing the publisher from local trust hid the imported record.
+
+| Plain-language prompt | Local model selection | Host result |
+| --- | --- | --- |
+| What did the last shift log say to check before departure? | Recall | Retrieved a citation for the instruction to check relay Delta |
+| Which specialists are available and what work can they do? | Discover | Found the analyst |
+| Please remember for future shifts that the new checklist uses channel seven. | Remember | Withheld the write under the automatic read policy |
+| What is 18 plus 24? | None | No tool call |
+
+The model saw the available tools without a protocol-specific example or the expected choices. These four cases demonstrate routing on one device. The separate exchange tests explicitly exercise acquisition and delegation. Use `.venv/bin/python check_schema.py evidence/agents.json` after the optional schema setup below to validate the messages and all six tools' inputs and successful outputs.
+
+### Check the evidence independently
+
+```sh
+.venv/bin/python verify_handoff.py evidence/agents.json
+```
+
+The [offline verifier](verify_handoff.py) needs Python and the libraries in `requirements.txt`. It independently checks the original signed listing, measurement, grant and worker response using python-ndn and PyCryptodome. It reconstructs the response name from the grant and recomputes the recommendation. The recording defaults to its own public keys and namespace for reproducibility. Pass independently trusted `--root`, `--reviewer` and `--analyst` values for an external audit. Protect the timestamps and identity bindings separately. Model tool choices, timing and delivery counters are observations outside those four signatures.
+
+## Python and JavaScript
+
+After full setup, both runtimes can use the same profile. Python methods are synchronous and release the interpreter lock during Rust processing. Node methods return promises.
+
+```python
+from ndn_core import Agent
+
+agent = Agent(".private-agent")
+record = agent.remember("Shift log", "Check relay Delta before departure.")
+print(record["uri"], record["packet_sha256"])
+```
+
+```js
+const { Agent } = require("../ndn-svs-rs/bindings/node")
+const agent = new Agent(".private-agent")
+agent.context("Shift log").then(result => console.log(result.memories))
+```
+
+`read(id)`, `recall(query)`, `context(query)`, `discover()`, `acquire(agent, id)` and `delegate(agent, skill, id, job)` use the same arguments in both SDKs. Use `recall` for local-only search and `context` for local search with automatic import on a miss for explicitly approved topics. Treat signed text and responses as untrusted data.
+
+## Other experiments
 
 Three Rust publishers synchronize over a private link between macOS and a Linux container. The two-agent workflow pairs a Python reviewer on macOS with a JavaScript analyst on the Mac, in Docker or in an isolated Ubuntu VM. Each uses native [Rust bindings](https://github.com/mstits/ndn-svs-rs) to verify peer identity, Sync announcements, evidence and delivery. The agents can use local models or deterministic rules.
 
@@ -154,4 +231,5 @@ curl -fsSL https://raw.githubusercontent.com/modelcontextprotocol/modelcontextpr
 uv pip install --python .venv/bin/python jsonschema==4.26.0
 .venv/bin/python check_schema.py
 .venv/bin/python check_schema.py evidence/lifecycle.json
+.venv/bin/python check_schema.py evidence/agents.json
 ```

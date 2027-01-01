@@ -10,7 +10,7 @@ esac
 stage=$(mktemp -d .build/image.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/bin" "$stage/bindings"
-cp .build/vm-bin/{node,ndnd,ndn-peer} "$stage/bin"
+cp .build/vm-bin/{node,ndnd,ndn-peer,ndn-agent} "$stage/bin"
 cp .build/vm-bin/ndn.node ../ndn-svs-rs/bindings/node/package.json "$stage/bindings"
 cp -R node_modules "$stage/"
 cp analyst.mjs sync-peer.mjs "$stage/"

@@ -41,3 +41,8 @@ CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$PWD/.build/linux-link" \
   cargo build --release --locked --manifest-path ../ndn-svs-rs/Cargo.toml \
     --target-dir ../ndn-svs-rs/target --target aarch64-unknown-linux-gnu --features unix-client --bin ndn-peer
 cp ../ndn-svs-rs/target/aarch64-unknown-linux-gnu/release/ndn-peer .build/vm-bin/ndn-peer
+
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$PWD/.build/linux-link" \
+  cargo build --release --locked --manifest-path ../ndn-svs-rs/Cargo.toml \
+    --target-dir ../ndn-svs-rs/target --target aarch64-unknown-linux-gnu -p ndn-agent
+cp ../ndn-svs-rs/target/aarch64-unknown-linux-gnu/release/ndn-agent .build/vm-bin/ndn-agent
