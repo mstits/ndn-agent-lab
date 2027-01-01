@@ -34,7 +34,7 @@ fi
 "${guest[@]}" sh -ec 'cd "$HOME"; mkdir -p ndn-lab/ndn-agent-lab/.build/bin ndn-lab/ndn-svs-rs/bindings/node'
 tar --no-xattrs -cf - -C .build/vm-bin ndnd node ndn.node | \
   "${guest[@]}" sh -ec 'cd "$HOME/ndn-lab/ndn-agent-lab/.build/bin"; tar -xf -; mv ndn.node ../../../ndn-svs-rs/bindings/node/ndn.node'
-tar --no-xattrs -cf - node_modules package.json analyst.mjs forwarder.py machines.py sync-peer.mjs | \
+tar --no-xattrs -cf - node_modules package.json analyst.mjs register.mjs forwarder.py machines.py sync-peer.mjs | \
   "${guest[@]}" sh -ec 'cd "$HOME/ndn-lab/ndn-agent-lab"; tar -xf -'
 "${guest[@]}" sh -ec 'cd "$HOME/ndn-lab/ndn-svs-rs/bindings/node"; cat > package.json' < ../ndn-svs-rs/bindings/node/package.json
 if [[ ${1:-} = --on-device ]]; then

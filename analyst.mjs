@@ -5,11 +5,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline/promises";
 import { consume, produce } from "@ndn/endpoint";
-import { invoke, localhostPrefix } from "@ndn/nfdmgmt";
 import { UnixTransport } from "@ndn/node-transport";
 import { Data, Interest, Name } from "@ndn/packet";
 import { Decoder, Encoder } from "@ndn/tlv";
 
+import { registerLocal } from "./register.mjs";
 import { listen, syncName } from "./sync-peer.mjs";
 
 const core = createRequire(import.meta.url)("../ndn-svs-rs/bindings/node");
@@ -127,10 +127,8 @@ const producer = produce(service, async (interest) => {
 }, { concurrency: 4 });
 const stdin = createInterface({ input: process.stdin });
 try {
-  for (const prefix of [new Name(service), sync]) {
-    const response = await invoke("rib/register", { name: prefix }, { prefix: localhostPrefix });
-    if (response.statusCode !== 200) throw Error("analyst registration failed");
-  }
+  await registerLocal(new Name(service));
+  await registerLocal(sync);
   const lines = stdin[Symbol.asyncIterator]();
   console.log(JSON.stringify({ pin: publicKey.toString("hex") }));
   const config = JSON.parse((await lines.next()).value);
