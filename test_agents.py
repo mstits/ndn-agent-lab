@@ -84,6 +84,14 @@ class HandoffTests(unittest.TestCase):
     def test_signed_offer_input_grant_and_result(self):
         self.assertEqual(self.verify(), self.record["independentVerification"])
 
+    def test_device_pin_is_checked_independently(self):
+        from verify_handoff import verify
+        from Cryptodome.PublicKey import ECC
+        other = ECC.generate(curve="P-256").public_key().export_key(format="SEC1").hex()
+        proof = self.record["proof"]
+        with self.assertRaises(ValueError):
+            verify(self.record, proof["root"], proof["reviewer"], proof["analyst"], other)
+
     def test_changed_recommendation_is_rejected(self):
         self.record["delegation"]["untrusted_result"]["follow_up"] = "monitor"
         with self.assertRaisesRegex(ValueError, "wrong job result"):

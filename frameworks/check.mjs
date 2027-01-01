@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { generateText, streamText } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { RunnableLambda } from '@langchain/core/runnables';
@@ -7,6 +8,13 @@ import { NdnRetriever, withMemory, withNdnMemory } from './memory.mjs';
 const [, , profile, task, uri, digest, mode] = process.argv;
 const includePrivateImports = mode === 'private';
 const options = { profile, includePrivateImports };
+if (!includePrivateImports) {
+  const { Agent } = createRequire(import.meta.url)('../../ndn-svs-rs/bindings/node');
+  const user = new Agent(profile);
+  assert.equal((await user.indexStats()).records, 1);
+  assert.equal(await user.archive([{ topic: 'Station log', text: 'Monitor relay Delta.' }]), 1);
+  assert.equal((await user.indexStats()).records, 2);
+}
 if (includePrivateImports) assert.deepEqual(await new NdnRetriever({ profile }).invoke(task), []);
 const unrelated = 'How many moons orbit Jupiter?';
 const reader = new NdnRetriever(options);

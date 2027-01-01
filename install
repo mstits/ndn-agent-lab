@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Build and check a local Rust memory and MCP installation without modifying host settings."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from model_assets import install as assets
+
+LAB = Path(__file__).resolve().parent
+PINS = {
+    "ndn-svs-rs": "95c0ebc5018682a9de8bc673f00aa527ddca11ff",
+    "ndn-mcp-rs": "ebc41e82277b092623cfe530ceeac7e445b9e8e1",
+    "ndn-repo-rs": "4e2924e97b9e5dbd01ab26469e646f5f16cc50ce",
+}
+
+
+def run(*args, directory=LAB, capture=False):
+    return subprocess.run(args, cwd=directory, check=True, text=True,
+                          stdout=subprocess.PIPE if capture else None).stdout
+
+
+def sibling(name):
+    target = LAB.parent / name
+    if not target.exists():
+        if not shutil.which("gh"):
+            raise SystemExit(f"Missing {name}. Place the checkout beside the lab or sign in with GitHub CLI.")
+        with tempfile.TemporaryDirectory(dir=LAB.parent) as tmp:
+            clone = Path(tmp) / name
+            run("gh", "repo", "clone", "mstits/" + name, clone, "--", "--no-checkout")
+            run("git", "checkout", "--quiet", "--detach", PINS[name], directory=clone)
+            if run("git", "rev-parse", "HEAD", directory=clone, capture=True).strip() != PINS[name]:
+                raise SystemExit("Checkout differs from the selected revision")
+            clone.rename(target)
+    if not (target / "Cargo.toml").is_file():
+        raise SystemExit(f"Expected a Rust checkout at {target}")
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", type=Path, default=LAB / ".private-agent")
+    parser.add_argument("--device", action="store_true", help="Enroll an Apple Secure Enclave job co-signer")
+    parser.add_argument("--with-sdk", action="store_true", help="Also build the Python, Node and framework integrations")
+    args = parser.parse_args()
+    profile = args.profile.expanduser().absolute()
+    for dep in ["cargo", "curl", "git"] + (["uv", "npm", "node", "go"] if args.with_sdk else []):
+        if not shutil.which(dep):
+            parser.error(f"{dep} is required")
+    if args.device and (os.uname().sysname != "Darwin" or not shutil.which("swift")):
+        parser.error("--device requires Swift on an eligible Mac")
+    core, server = sibling("ndn-svs-rs"), sibling("ndn-mcp-rs")
+    for location, binary in ((core, "ndn-agent"), (server, "ndn-mcp")):
+        run("cargo", "build", "--release", "--locked", "-p", binary, "--bin", binary, "--target-dir", location / "target",
+            directory=location)
+    if args.with_sdk:
+        sibling("ndn-repo-rs")
+        run("./setup.sh")
+        run("./setup-frameworks.sh")
+        run("./check-frameworks.sh")
+    model = assets()
+    cli = core / "target/release/ndn-agent"
+    launcher = LAB / "agent"
+    run(launcher, "init", "--profile", profile, "--installed", capture=True)
+    run(cli, "protect", profile)
+    run(cli, "semantic", profile, model, capture=True)
+    run(cli, "init-index", profile, capture=True)
+    if args.device:
+        run(cli, "device-init", profile, capture=True)
+    status = json.loads(run(launcher, "doctor", "--profile", profile, capture=True))
+    if not status["encrypted"] or "ndn_prepare" not in status["tools"] or status["index"] is None:
+        raise SystemExit("Installed profile failed its health check")
+    print(json.dumps({**status, "launcher": str(launcher), "mcpConfig": str(profile / "mcp.json")}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

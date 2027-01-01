@@ -12,6 +12,7 @@ import ndn_core
 from container_lab import command, endpoint, site
 from forwarder import ROOT, isolated_forwarder
 from mesh import child, link, receive, send
+from machines import faces, route
 from verify_mesh import check
 from verify_handoff import verify
 from watch import META
@@ -77,7 +78,7 @@ async def client(home, trace):
     check(proc.returncode == 0, "MCP failed")
 
 
-def setup_profiles(home, root, sock, remote, container):
+def setup_profiles(home, root, sock, remote, container, hardware):
     me = json.loads(execute([CLI, "init", home, "reviewer", root]))
     seller = json.loads(execute(command(container, CLI, "init", WORKER, "analyst", root)))
     recipient = json.loads(execute([CLI, "recipient", home]))
@@ -85,6 +86,10 @@ def setup_profiles(home, root, sock, remote, container):
         "delegate": True, "receive": True, "auto_topics": [TOPIC]}})
     seller.update(socket=remote, publish=True, capabilities=["latency-review", "word-count"],
         peers={"reviewer": {"public_key": me["public_key"], "accept_jobs": True, "recipient": recipient}})
+    if hardware:
+        pin = json.loads(execute([CLI, "device-init", home]))
+        check(json.loads(execute([CLI, "device-init", home])) == pin, "device key changed")
+        seller["peers"]["reviewer"]["device"] = pin
     (home / "agent.json").write_text(json.dumps(me))
     execute(command(container, "python3", "-c",
         "import sys;open('/tmp/analyst/agent.json','w').write(sys.stdin.read())"), json.dumps(seller))
@@ -135,7 +140,9 @@ async def online(home, trace, ids, container, on_device):
         tools = (await c.request("tools/list"))["result"]["tools"]
         names = sorted(t["name"] for t in tools)
         check(names == ["ndn_acquire", "ndn_context", "ndn_delegate", "ndn_discover",
-                        "ndn_prepare", "ndn_recall", "ndn_receive", "ndn_remember", "ndn_reputation"], "unexpected tools")
+                        "ndn_find", "ndn_prepare", "ndn_recall", "ndn_receive", "ndn_remember", "ndn_reputation"], "unexpected tools")
+        direct = await c.call("ndn_find", skill="latency-review")
+        check(len(direct["services"]) == 1 and direct["services"][0]["can_delegate"], "approved specialist missing")
         memo = await c.call("ndn_remember", topic="Shift log", text="Check relay Delta before departure.")
         check(local_node(home, "read", memo["id"]) == memo, "Node could not verify MCP memory")
         check(not (await c.call("ndn_recall", query=TOPIC))["memories"], "expected a cold start")
@@ -191,18 +198,96 @@ async def online(home, trace, ids, container, on_device):
                 "conflictingJobDenied": True, "privateInputDenied": True}
 
 
-async def network(home, trace, on_device):
+async def referrals(home, root, sock, trace):
+    # A separate consumer knows only a local directory's pin. The referred worker is in Linux.
+    directory, consumer = home.parent / "directory", home.parent / "consumer"
+    provider = json.loads(execute([CLI, "init", directory, "broker", root]))
+    viewer = json.loads(execute([CLI, "init", consumer, "reader", root]))
+    analyst = json.loads((home / "agent.json").read_text())["peers"]["analyst"]["public_key"]
+    provider.update(socket=sock, peers={"analyst": {"public_key": analyst, "advertise": True}})
+    viewer.update(socket=sock, peers={"broker": {"public_key": provider["public_key"], "directory": True}})
+    (directory / "agent.json").write_text(json.dumps(provider))
+    (consumer / "agent.json").write_text(json.dumps(viewer))
+    before = faces(sock)
+    server = await asyncio.create_subprocess_exec(CLI, "serve", directory, stdout=asyncio.subprocess.PIPE)
+    try:
+        check(await asyncio.wait_for(server.stdout.readline(), 5) == b"ready\n", "directory startup")
+        route(sock, before, root + "/broker")
+        async with client(consumer, trace) as c:
+            listing = await c.call("ndn_find", skill="word-count")
+        for found in [listing, await asyncio.to_thread(ndn_core.Agent(consumer).find, "word-count"),
+                      await asyncio.to_thread(local_node, consumer, "find", "word-count")]:
+            service, = found["services"]
+            check(service["public_key"] == analyst and service["agent"] == "analyst"
+                  and service["via"] == "broker" and not service["can_delegate"], "referral gained privileges")
+        check(json.loads((consumer / "agent.json").read_text()) == viewer, "trust configuration changed")
+        watcher = await asyncio.create_subprocess_exec(CLI, "scout", consumer, "word-count", "5",
+                                                       stdout=asyncio.subprocess.PIPE)
+        try:
+            first = json.loads(await asyncio.wait_for(watcher.stdout.readline(), 10))
+            check(first["services"][0]["agent"] == "analyst", "scout missed referral")
+            viewer["peers"].clear()
+            (consumer / "agent.json").write_text(json.dumps(viewer))
+            after = json.loads(await asyncio.wait_for(watcher.stdout.readline(), 12))
+            check(not after["services"], "scout retained a removed directory")
+            check(not ndn_core.Agent(consumer).find("word-count")["services"], "revoked directory used")
+            return {"found": listing["services"][0], "removedDirectoryEnforced": True,
+                    "scoutChangeObserved": True}
+        finally:
+            if watcher.returncode is None:
+                watcher.terminate()
+            await watcher.wait()
+    finally:
+        server.terminate()
+        await server.wait()
+
+
+def portable_review(home, container, report):
+    # Operator-selected export. The Linux observer has independent pins, no vault copy or network.
+    proof = report["proof"]
+    dest = "/tmp/auditor"
+    cfg = json.loads(execute(command(container, CLI, "init", dest, "auditor", proof["root"])))
+    cfg["peers"] = {"analyst": {"public_key": proof["analyst"], "catalog": True, "delegate": False},
+                    "reviewer": {"public_key": proof["reviewer"], "reviews": True, "device": proof.get("device")}}
+    def configure():
+        execute(command(container, "python3", "-c",
+            "import sys;open('/tmp/auditor/agent.json','w').write(sys.stdin.read())"), json.dumps(cfg))
+    configure()
+    bundle = execute([CLI, "export-review", home, "sample-1", "600"])
+    check(report["privateImport"] not in bundle, "private memory in public-input review")
+    cmd = command(container, CLI, "import-review", dest)
+    history = json.loads(execute(cmd, bundle))
+    check(history["verified_inputs"] == 0 and history["portable"]["verified_inputs"] == 1 and
+          history == json.loads(execute(cmd, bundle)), "portable evidence counted twice")
+    changed = json.loads(bundle)
+    changed["evidence"]["expires"] += 1
+    invalid = subprocess.run(cmd, input=json.dumps(changed), text=True, capture_output=True, timeout=15)
+    check(invalid.returncode != 0 and "Error:" in invalid.stderr, "tampered review accepted")
+    cfg["peers"]["reviewer"]["reviews"] = False
+    configure()
+    revoked = json.loads(execute(command(container, CLI, "reputation", dest, "analyst")))
+    check(revoked["portable"]["ignored"] == 1 and not revoked["portable"]["verified_inputs"],
+          "review persisted after reviewer removal")
+    return {"verifiedInLinux": history, "duplicateIgnored": True, "modificationDenied": True,
+            "removedReviewerEnforced": True}
+
+
+async def network(home, trace, on_device, hardware):
     root = "/lab/" + secrets.token_hex(12)
     with site() as container, isolated_forwarder() as sock:
         async with child(command(container, "python3", "mesh_site.py", root), '{"op":"stop"}') as guest:
             remote = (await asyncio.wait_for(receive(guest), 10))["socket"]
-            ids = setup_profiles(home, root, sock, remote, container)
+            ids = setup_profiles(home, root, sock, remote, container, hardware)
             async with child(command(container, "python3", "-c", START), "stop") as worker:
                 check(await asyncio.wait_for(worker.stdout.readline(), 10) == b"ready\n", "worker startup")
                 await send(guest, '{"op":"route"}')
                 check((await receive(guest))["ready"], "route missing")
                 async with link(sock, root, guest, endpoint(container)) as session:
                     report = await online(home, trace, ids, container, on_device)
+                    report["referrals"] = await referrals(home, root, sock, trace)
+                if hardware:
+                    report["proof"]["device"] = json.loads(execute([CLI, "device-pin", home]))
+                report["portable"] = await asyncio.to_thread(portable_review, home, container, report)
                 report["traffic"] = session["host"]
                 return report
 
@@ -233,11 +318,11 @@ async def integrated_recall(home, trace, note, on_device):
             "onDevice": answer}
 
 
-async def main(on_device, integrations=False):
+async def main(on_device, integrations=False, hardware=False):
     with tempfile.TemporaryDirectory() as directory:
         home = Path(directory) / "reviewer"
         trace = []
-        report = await network(home, trace, on_device)
+        report = await network(home, trace, on_device, hardware)
         # Both forwarders, the first MCP process and the entire publisher are gone.
         hit = report["memory"]
         local = ndn_core.Agent(home)
@@ -276,9 +361,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--on-device", action="store_true")
     parser.add_argument("--integrations", action="store_true", help="Requires ./setup-frameworks.sh")
+    parser.add_argument("--hardware", action="store_true", help="Require a Mac Secure Enclave co-signature")
     args = parser.parse_args()
     if args.integrations:
         import os
         for flag in ("LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING"):
             os.environ[flag] = "false"
-    print(json.dumps(asyncio.run(main(args.on_device, args.integrations)), indent=2))
+    print(json.dumps(asyncio.run(main(args.on_device, args.integrations, args.hardware)), indent=2))

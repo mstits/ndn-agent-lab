@@ -12,8 +12,10 @@ import tempfile
 LAB = Path(__file__).resolve().parent
 CORE = LAB.parent / "ndn-svs-rs"
 MCP = LAB.parent / "ndn-mcp-rs"
-CLI = CORE / "target/debug/ndn-agent"
-SERVER = MCP / "target/debug/ndn-mcp"
+BUILD = "release" if all(p.is_file() for p in (CORE / "target/release/ndn-agent",
+                                               MCP / "target/release/ndn-mcp")) else "debug"
+CLI = CORE / "target" / BUILD / "ndn-agent"
+SERVER = MCP / "target" / BUILD / "ndn-mcp"
 META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {},
         "io.modelcontextprotocol/clientInfo": {"name": "memory-check", "version": "1"}}
@@ -21,7 +23,7 @@ META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
 
 def build():
     for directory, name in ((CORE, "ndn-agent"), (MCP, "ndn-mcp")):
-        subprocess.run(["cargo", "build", "--locked", "-p", name, "--bin", name,
+        subprocess.run(["cargo", "build", "--locked", "--profile", "release" if BUILD == "release" else "dev", "-p", name, "--bin", name,
                         "--target-dir", directory / "target"], cwd=directory, check=True,
                        stdout=sys.stderr)
 
@@ -64,12 +66,13 @@ def smoke():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["init", "serve", "doctor", "demo", "ask", "run", "semantic", "protect", "prepare", "remember", "recall"])
+    parser.add_argument("mode", choices=["archive", "index", "find", "init-index", "device-pin", "device-init", "init", "serve", "doctor", "demo", "ask", "run", "semantic", "protect", "prepare", "remember", "recall"])
     parser.add_argument("phrase", nargs="?", help="question, topic for stdin, or search query")
     parser.add_argument("--profile", type=Path, default=LAB / ".private-agent")
+    parser.add_argument("--installed", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     profile = args.profile.expanduser().absolute()
-    if args.mode in ("demo", "init"):
+    if args.mode in ("demo", "init") and not args.installed:
         build()
     if args.mode == "demo":
         return smoke()
@@ -77,6 +80,8 @@ def main():
         os.execv(SERVER, [str(SERVER), "--agent", str(profile)])
     if args.mode == "init":
         init(profile)
+    if args.mode in ("archive", "index", "init-index", "device-pin", "device-init"):
+        os.execv(CLI, [str(CLI), args.mode, str(profile)])
     if args.mode == "semantic":
         from model_assets import install
         subprocess.run([CLI, "semantic", profile, install()], check=True)
@@ -84,7 +89,7 @@ def main():
     if args.mode == "protect":
         subprocess.run([CLI, "protect", profile], check=True)
         return
-    if args.mode in ("ask", "prepare", "run", "remember", "recall") and not args.phrase:
+    if args.mode in ("find", "ask", "prepare", "run", "remember", "recall") and not args.phrase:
         parser.error("expected a question, topic or search query")
     if args.mode in ("prepare", "run"):
         context = invoke(profile, "tools/call", {
@@ -94,7 +99,7 @@ def main():
             context = grounded_answer(args.phrase, context)
         print(json.dumps(context, indent=2))
         return
-    if args.mode in ("remember", "recall"):
+    if args.mode in ("find", "remember", "recall"):
         os.execv(CLI, [str(CLI), args.mode, str(profile), args.phrase])
     tools = invoke(profile, "tools/list", {})["tools"]
     if args.mode == "ask":
@@ -111,7 +116,9 @@ def main():
     if args.mode == "doctor":
         context = invoke(profile, "tools/call", {
             "name": "ndn_prepare", "arguments": {"query": "profile check"}})["structuredContent"]
-        print(json.dumps({"profile": str(profile), "retrieval": context["mode"],
+        stats = json.loads(subprocess.check_output([CLI, "index", profile])) if (profile / "archive.sqlite3").exists() else None
+        device = json.loads(subprocess.check_output([CLI, "device-pin", profile]))
+        print(json.dumps({"profile": str(profile), "index": stats, "deviceEnrolled": bool(device), "retrieval": context["mode"],
                           "encrypted": (profile / "state.age").is_file(), "tools": sorted(t["name"] for t in tools),
                           "protocol": META["io.modelcontextprotocol/protocolVersion"]}, indent=2))
         return

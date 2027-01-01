@@ -2,13 +2,27 @@
 
 ## Try it in one command
 
-In this directory, with the sibling `ndn-svs-rs` and `ndn-mcp-rs` checkouts beside it, run the following command. The local demo needs Python 3, Rust and Cargo. It builds the binaries, saves a signed note in a temporary profile, exits the MCP server, starts another server and verifies that the note and citation are unchanged. It needs no container, model or forwarder.
+From this directory run the installer. It builds release binaries, installs a pinned local embedding model, protects the profile, initializes the disk index and verifies the MCP server. It leaves host settings alone.
 
 ```sh
-./agent demo
+./install
 ```
 
-For a persistent local profile, use the following commands.
+You need Python 3, Git, curl, a current Rust toolchain and a C compiler for bundled SQLite. When sibling source trees are missing, the installer uses an authenticated GitHub CLI to fetch the pinned private revisions. It preserves existing sibling checkouts. For a fresh checkout with access to the private repositories, use `gh repo clone mstits/ndn-agent-lab && ./ndn-agent-lab/install`.
+
+On a supported Mac, `./install --device` also enrolls a Secure Enclave key to co-sign delegation grants. Use `./install --device --with-sdk` to include Python, Node, LangChain, the AI SDK and the local test forwarder. This option also needs the [full toolchain](#run-on-a-mac). Repeating installation preserves the profile and existing device reference. Use `--profile /absolute/private/directory` to select a different profile. No service runs in the background after installation.
+
+```sh
+./agent doctor
+printf '%s\n' '{"topic":"Vehicle service","text":"Replace worn automobile tyres at the garage."}' | ./agent archive
+./agent prepare 'Where can I get new car tires?'
+```
+
+For an isolated smoke test without an embedding model, container or forwarder, use `./agent demo`. It saves a signed note in a temporary profile, restarts the MCP process and verifies the original citation.
+
+### Minimal local profile
+
+For keyword search with the two Rust source checkouts already present, use these commands.
 
 ```sh
 ./agent init
@@ -38,11 +52,36 @@ printf '%s' 'Replace worn automobile tyres at the garage.' | ./agent remember 'V
 ./agent run 'Where can I get new car tires?'
 ```
 
-`prepare` works without a generative model. It asks the Rust MCP server for up to three locally verified records with a combined title and body budget of 4,096 UTF-8 bytes. It never imports on a miss. Without a configured embedding model it uses keywords. An unavailable configured model is an error. A process reuses loaded weights and recomputes embeddings from the current verified contents. Similarity scores rank matches and have no interpretation as truth probabilities.
+`prepare` works without a generative model. It asks the Rust MCP server for up to three locally verified records with a combined title and body budget of 4,096 UTF-8 bytes. It never imports on a miss. Without a configured embedding model it uses keywords. An unavailable configured model is an error. A process reuses loaded weights. Active notes and archive candidates are verified and reranked from their current contents. Similarity scores rank matches and have no interpretation as truth probabilities.
 
 `run` performs this step automatically before asking Apple Foundation Models on an eligible Mac. It gives a tool-free session the question and numbered records. The host takes the citation from the selected original record. No match or invalid selection yields a null answer. A valid citation authenticates the source. Check the answer against it before acting. Questions on the command line may be visible in shell history.
 
 The [small retrieval check](evidence/semantic.json) uses eight English paraphrases chosen to avoid exact word matches. Hybrid search put the intended note first in six cases and abstained on two, about food storage and preventing data loss. Keyword search matched zero. Both abstained on three unrelated questions. This fixture measures regression on these examples only.
+
+## Persistent semantic index
+
+The [Rust implementation](https://github.com/mstits/ndn-svs-rs#persistent-local-archive) keeps a bounded working set in the encrypted vault and an encrypted local archive in SQLite. The same `prepare` operation searches both. Use `./agent archive < notes.jsonl` for bulk ingestion, then `./agent index` to inspect counts. Each JSON line has a `topic` and `text`. The Node and Python bindings expose `archive(entries)` plus `indexStats()` and `index_stats()`, respectively. After 256 active memories, local saves spill into an initialized archive. Remote acquisitions, recipient-only transfers and listings stay in the bounded working set. Only the original owner may write the archive.
+
+An initial search probes 12 of 128 clusters after training. A weak first pass without an exact title widens to the remaining encrypted pages. Results are approximate. The archive hides text and vectors but still exposes file sizes, clustering and repeated title tags. Keep the entire profile private. The data keys are wrapped by a vault identity stored in the same directory.
+
+Run the [scale test](scale_trial.py) after installation. It uses a fresh temporary profile, signs and embeds every generated note and removes the database afterward. Reserve several GiB of free space. The [installer test](check_install.py) interrupts an 8,300-record import after the first 8,192 records commit. Replaying the stream adds only the 108 remaining records.
+
+```sh
+python3 scale_trial.py --records 2000000
+python3 check_install.py --hardware
+```
+
+Omit `--hardware` on machines without Apple Secure Enclave support. The [scale run](evidence/scale.json) measures a synthetic maintenance log with eight hand-written notes mixed in. Each query launches a fresh release process. Filesystem caches may be warm. These timings include opening the profile, loading the local model and verifying citations. This is a small retrieval evaluation inside a large collection, with no claim about general-purpose accuracy.
+
+The recorded Mac run stored 2,000,000 individually signed notes in 1.77 GB, including encrypted embeddings. Import took 358 seconds including input generation while other builds and tests were active. Eleven fresh-process queries took 199–1,228 ms with a median of 897 ms. Six of eight paraphrases returned the intended top result. The remaining two and all three unrelated questions returned no evidence. Three exact-title checks returned the expected signed packet, including a record at the end of the stream. Retrying a duplicate added nothing. Deleting one note removed it from subsequent search.
+
+## Discovery and portable work history
+
+`./agent find word-count` looks for a specific capability. The Rust CLI also provides `ndn-agent scout DIRECTORY word-count 15` for continuous discovery. Configure an approved directory and route as described in the [discovery guide](https://github.com/mstits/ndn-svs-rs#autonomous-discovery). A new reader in the lab knows only a broker. It verifies the signed referral and challenges the Linux worker directly. The returned service has `can_delegate: false`. Removing the broker makes the service disappear on the next poll. No trust settings change automatically.
+
+Use `./agent device-pin` to display the enrolled public key. Distribute it independently to workers and reviewers. A pinned worker checks both the normal NDN signature and a Secure Enclave co-signature on the grant. This covers delegated work only. Packet signing and vault keys remain software keys. Possession of a public pin alone does not establish hardware provenance. See the [device and review guide](https://github.com/mstits/ndn-svs-rs#hardware-identity-and-portable-work-evidence).
+
+An operator can export a time-limited review for one public-input job. A Linux auditor with independent reviewer and worker pins rechecks the original input, listing, grant, review and computation without permission to delegate. This test passes the bundle via stdin. Portable evidence has its own counts. Repeated evidence adds no credit. The test alters the bundle and withdraws reviewer trust to confirm rejection and exclusion.
 
 ## Handoff across two systems
 
@@ -55,7 +94,7 @@ After running the full Mac setup below, try the [end-to-end example](agent_trial
 
 The [recorded run](evidence/agents.json) contains synthetic data and the actual MCP transcript, including the decrypted test note. Never record real private notes in a transcript for sharing. The Linux Node client saved three notes and the operator published two free offers. The Mac requested a topic it had never seen. The Rust server fetched the analyst's signed directory, verified the approved reading and retained a citation. The worker then evaluated the original measurement under a two-minute grant. Retrying the job from Node returned the same result. A conflicting job, an attempt to delegate a private note and acquisition after withdrawal all failed. Python, Node and a new MCP server could retrieve the reading with both forwarders shut down. Removing the publisher from local trust hid the imported records.
 
-The third note went to one recipient through an opaque NDN name. It stayed out of the signed catalog. After both forwarders exited, the Mac resolved the question about car tires against the Linux note about automobile tyres. The on-device answer cited the original Linux packet. The [framework test](frameworks/check.mjs) also checked that the private import was withheld by default. The local reviewer recomputed the latency job, and its per-skill history counted one verified input across both requests. All nine tools were exercised. To repeat this extended run, install the optional integrations below and add `--integrations` to the handoff command.
+The third note went to one recipient through an opaque NDN name. It stayed out of the signed catalog. After both forwarders exited, the Mac resolved the question about car tires against the Linux note about automobile tyres. The on-device answer cited the original Linux packet. The [framework test](frameworks/check.mjs) also checked that the private import was withheld by default. The local reviewer recomputed the latency job, and its per-skill history counted one verified input across both requests. All ten tools were exercised. To repeat this extended run, install the optional integrations below and add `--integrations --hardware` to the handoff command on an eligible Mac.
 
 | Plain-language prompt | Local model selection | Host result |
 | --- | --- | --- |
@@ -64,7 +103,7 @@ The third note went to one recipient through an opaque NDN name. It stayed out o
 | Please remember for future shifts that the new checklist uses channel seven. | Remember | Withheld the write under the automatic read policy |
 | What is 18 plus 24? | None | No tool call |
 
-The model saw the available tools without a protocol-specific example or the expected choices. These four cases demonstrate routing on one device. The separate exchange tests explicitly exercise acquisition and delegation. Use `.venv/bin/python check_schema.py evidence/agents.json` after the optional schema setup below to validate the messages and all nine tools' inputs and successful outputs.
+The model saw the available tools without a protocol-specific example or the expected choices. These four cases demonstrate routing on one device. The separate exchange tests explicitly exercise acquisition and delegation. Use `.venv/bin/python check_schema.py evidence/agents.json` after the optional schema setup below to validate the messages and all ten tools' inputs and successful outputs.
 
 ### Check the evidence independently
 
@@ -72,7 +111,7 @@ The model saw the available tools without a protocol-specific example or the exp
 .venv/bin/python verify_handoff.py evidence/agents.json
 ```
 
-The [offline verifier](verify_handoff.py) needs Python and the libraries in `requirements.txt`. It independently checks the original signed listing, measurement, grant and worker response using python-ndn and PyCryptodome. It reconstructs the response name from the grant and recomputes the recommendation. The recording defaults to its own public keys and namespace for reproducibility. Pass independently trusted `--root`, `--reviewer` and `--analyst` values for an external audit. Protect the timestamps and identity bindings separately. Model tool choices, timing and delivery counters are observations outside those four signatures.
+The [offline verifier](verify_handoff.py) needs Python and the libraries in `requirements.txt`. It independently checks the original signed listing, measurement, grant and worker response using python-ndn and PyCryptodome. It reconstructs the response name from the grant and recomputes the recommendation. The recording defaults to its own public keys and namespace for reproducibility. Pass independently trusted `--root`, `--reviewer`, `--analyst` and, for a co-signed grant, `--device` values for an external audit. Protect the timestamps and identity bindings separately. Model tool choices, timing and delivery counters are observations outside those four packet signatures. The verifier also checks the P-256 signature when a device pin is supplied.
 
 ## Python and JavaScript
 

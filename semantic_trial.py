@@ -1,5 +1,4 @@
 """Evaluate a pinned embedding model against the same profile in keyword mode."""
-import ndn_core
 import json
 from pathlib import Path
 import subprocess
@@ -27,6 +26,7 @@ def command(home, op, *args, body=None):
 
 
 def benchmark():
+    import ndn_core
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "pilot"
         command(home, "init", "reader", "/lab/eval")

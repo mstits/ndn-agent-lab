@@ -32,6 +32,24 @@ cat > .build/linux-link <<'LINK'
 exec "$(dirname "$0")/zig/ziglang/zig" cc -target aarch64-linux-gnu.2.35 "$@"
 LINK
 chmod +x .build/linux-link
+# Cross-compile the bundled SQLite library with the same libc target as Rust.
+cat > .build/linux-cc <<'CC'
+#!/bin/bash
+set -eu
+args=()
+for arg in "$@"; do
+  [[ "$arg" == --target=aarch64-unknown-linux-gnu ]] || args+=("$arg")
+done
+exec "$(dirname "$0")/linux-link" "${args[@]}"
+CC
+chmod +x .build/linux-cc
+export CC_aarch64_unknown_linux_gnu="$PWD/.build/linux-cc"
+cat > .build/linux-ar <<'ARCHIVE'
+#!/bin/sh
+exec "$(dirname "$0")/zig/ziglang/zig" ar "$@"
+ARCHIVE
+chmod +x .build/linux-ar
+export AR_aarch64_unknown_linux_gnu="$PWD/.build/linux-ar"
 CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$PWD/.build/linux-link" \
   cargo build --release --locked --manifest-path ../ndn-svs-rs/Cargo.toml \
     --target-dir ../ndn-svs-rs/target --target aarch64-unknown-linux-gnu -p ndn-core-node
